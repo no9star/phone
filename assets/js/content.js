@@ -9,8 +9,8 @@ window.SITE_CONTENT = {
   "hours": "每日 11:00 – 22:00",
   "slogan": "微小的光，都值得被看見",
   "kicker": "CONCERT PHONE RENTAL · SINCE 2020",
-  "heroTitle": "微小的光\n都值得被看見",
-  "heroLede": "兩日起租、台北中山面交，十分鐘交機，押金歸還當日退還。",
+  "heroTitle": "玖號追星日常",
+  "heroLede": "兩日起租、台北中山面交，十分鐘交機，押金歸還當日退還",
   "heroQuote": "看見每一個小細節",
   "plansNote": "舊客優惠：可選郵寄到府（運費 NT$250）。連看三場以上另有折扣，加 LINE 詢問。",
   "shippingFee": 250,
@@ -18,59 +18,66 @@ window.SITE_CONTENT = {
   "demoMemberPhone": "0912345678",
   "models": [
     {
-      "id": "s25u",
+      "id": "s26u",
       "brand": "SAMSUNG",
-      "name": "Galaxy S25 Ultra",
-      "spec": "6.9 吋 · 200MP 主鏡 · 5 倍光學",
-      "price": 550,
-      "price3": 400,
-      "deposit": 3000,
+      "name": "Galaxy S26 Ultra",
+      "price": 700,
+      "price3": 600,
+      "deposit": 5000,
       "capacity": 2,
-      "note": "內場與前排首選，成片最穩",
-      "image": "",
+      "spec": "",
+      "note": "",
+      "image": "assets/img/s26u.jpg",
       "lens": null
     },
     {
-      "id": "x300p",
+      "id": "x500",
       "brand": "VIVO",
-      "name": "vivo X300 Pro",
-      "spec": "6.78 吋 · 200MP 蔡司 · 85mm 潛望",
-      "price": 780,
-      "price3": 600,
-      "deposit": 3500,
+      "name": "Vivo X500",
+      "price": 1000,
+      "price3": 900,
+      "deposit": 5000,
       "capacity": 1,
-      "note": "三樓看台、山頂座位專用",
-      "image": "",
-      "lens": {
-        "name": "蔡司 400mm 增距鏡",
-        "price": 180
-      }
+      "spec": "",
+      "note": "",
+      "image": "assets/img/x500.jpg",
+      "lens": null
     },
     {
-      "id": "x9p",
-      "brand": "OPPO",
-      "name": "Find X9 Pro",
-      "spec": "6.78 吋 · 哈蘇色彩 · 200MP 潛望",
-      "price": 820,
-      "price3": 650,
-      "deposit": 4000,
+      "id": "zeiss200",
+      "brand": "ZEISS",
+      "name": "蔡司 200mm 增距鏡",
+      "price": 200,
+      "price3": 200,
+      "deposit": 0,
       "capacity": 1,
-      "note": "舞台燈光下的發色最討喜",
-      "image": "",
-      "lens": {
-        "name": "哈蘇 300mm 增距鏡",
-        "price": 180
-      }
+      "spec": "依天數計",
+      "note": "",
+      "image": "assets/img/zeiss200.webp",
+      "lens": null
+    },
+    {
+      "id": "pocket3",
+      "brand": "DJI",
+      "name": "Dji pocket 3全能套裝",
+      "price": 800,
+      "price3": 800,
+      "deposit": 3000,
+      "capacity": 1,
+      "spec": "麥克風・腳架・行動充電手把",
+      "note": "vlog神機",
+      "image": "assets/img/pocket3.webp",
+      "lens": null
     }
   ],
   "faq": [
     {
       "q": "最少要租幾天？",
-      "a": "兩天起租。第三天起每天以優惠日租金計算（S25 Ultra 400 元、X300 Pro 600 元、Find X9 Pro 650 元），連看兩場或跨週末都很划算。"
+      "a": "兩天起租，Galaxy S26 Ultra 每天 700 元，第三天起每天 600 元；Vivo X500 每天 1,000 元，第三天起每天 900 元；蔡司 200mm 增距鏡每天 200 元、Dji pocket 3全能套裝每天 800 元，依天數計"
     },
     {
       "q": "押金多少？什麼時候退？",
-      "a": "S25 Ultra 押金 3,000 元，X300 Pro 3,500 元，Find X9 Pro 4,000 元，取機當日付款。歸還時確認手機與配件完整、結清費用後現場全額退還。"
+      "a": "Galaxy S26 Ultra、Vivo X500 各收押金 5,000 元；蔡司 200mm 增距鏡不收押金；Dji pocket 3全能套裝押金 3,000 元，歸還確認設備與配件完整、結清費用後退還"
     },
     {
       "q": "取機要帶什麼？",
@@ -85,12 +92,16 @@ window.SITE_CONTENT = {
       "a": "第一次租借請於捷運中山站一號出口面交。有完整租借與歸還紀錄的舊客可選擇郵寄到府（運費 250 元），我們會於取機日前一天寄出。"
     },
     {
+      "q": "匯款帳號是多少？",
+      "a": "台新銀行（812），帳號 20511000236288，戶名 劉*薇。送出預約後會顯示在訂單頁，轉帳請在備註填訂單碼，完成後把截圖傳到官方 LINE。跨行手續費依匯款銀行規定。"
+    },
+    {
       "q": "取消預約可以退訂金嗎？",
       "a": "取機日前 15 天（含）取消可全額退訂金；15 天內取消則訂金不退，可轉為一次改期，限原日期後 90 天內使用。"
     },
     {
       "q": "哪一支最適合拍演唱會？",
-      "a": "坐三樓或山頂，選 X300 Pro 或 Find X9 Pro 再加購增距鏡，等於帶了 400mm 進場；坐內場或搖滾區，S25 Ultra 的 5 倍光學與錄影穩定度就很夠用。"
+      "a": "可選 Galaxy S26 Ultra 或 Vivo X500，若需要蔡司 200mm 增距鏡，請先透過 LINE 確認機型與接環相容性；拍攝日常 vlog 可選 Dji pocket 3全能套裝"
     },
     {
       "q": "手機裡的演唱會影片會留著嗎？",
@@ -102,21 +113,21 @@ window.SITE_CONTENT = {
       "code": "FIRST100",
       "title": "首次租借折 NT$100",
       "off": "NT$100",
-      "desc": "第一次來玖號追星日常？租金現折 100 元，不用搶名額。",
+      "desc": "第一次來玖號追星日常？租金現折 100 元，不用搶名額",
       "rule": "限首次租借使用 · 每筆訂單折抵一次 · 不得與其他折扣併用"
     },
     {
       "code": "STAY3",
       "title": "連租三天再折 NT$200",
       "off": "NT$200",
-      "desc": "連假場次、外縣市巡迴都適用，租期滿三天即折。",
+      "desc": "連假場次、外縣市巡迴都適用，租期滿三天即折",
       "rule": "租期需滿 3 天 · 於確認頁輸入優惠碼 · 每筆訂單折抵一次"
     },
     {
       "code": "FREESHIP",
       "title": "舊客運費折抵 NT$100",
       "off": "NT$100",
-      "desc": "租借過一次以上，選擇郵寄到府即折運費 100 元。",
+      "desc": "租借過一次以上，選擇郵寄到府即折運費 100 元",
       "rule": "限有租借紀錄之電話 · 需選擇郵寄到府 · 每筆訂單折抵一次"
     }
   ],
@@ -127,7 +138,7 @@ window.SITE_CONTENT = {
       "seat": "黃 3E 區 · 12 排",
       "model": "vivo X300 Pro + 400mm 增距鏡",
       "title": "三樓側區，舞台全貌與大螢幕都進得來",
-      "desc": "這個位置拍全景最舒服，人物不會糊，燈光掃過時的層次也留得住。",
+      "desc": "這個位置拍全景最舒服，人物不會糊，燈光掃過時的層次也留得住",
       "video": "",
       "poster": ""
     },
@@ -137,7 +148,7 @@ window.SITE_CONTENT = {
       "seat": "特一區 · 第 8 排",
       "model": "Samsung S25 Ultra",
       "title": "前排不開增距，5 倍光學剛剛好",
-      "desc": "離舞台近，用 5 倍拍半身最穩；錄影開防手震，走動也不會晃。",
+      "desc": "離舞台近，用 5 倍拍半身最穩；錄影開防手震，走動也不會晃",
       "video": "",
       "poster": ""
     },
@@ -147,7 +158,7 @@ window.SITE_CONTENT = {
       "seat": "二樓 208 區",
       "model": "OPPO Find X9 Pro + 300mm 增距鏡",
       "title": "二樓正中央，舞台燈光發色最討喜",
-      "desc": "哈蘇色彩在強光下不會過曝，紅色與藍色都還原得很準。",
+      "desc": "哈蘇色彩在強光下不會過曝，紅色與藍色都還原得很準",
       "video": "",
       "poster": ""
     }
@@ -164,5 +175,24 @@ window.SITE_CONTENT = {
   "customers": {},
   "stock": {}
 };
+(function(){
+ try {
+  var saved=JSON.parse(localStorage.getItem('no9_content_v1')||'null');
+  if(saved && saved.no9Revision !== 'no9-v3-20261201') {
+    ['models','heroTitle','heroLede','slogan','faq'].forEach(function(k){saved[k]=window.SITE_CONTENT[k];});
+    saved.stock=Object.fromEntries(Object.entries(saved.stock||{}).filter(function(e){return window.SITE_CONTENT.models.some(function(m){return e[0].startsWith(m.id+'|');});}));
+    saved.no9Revision='no9-v3-20261201';
+    localStorage.setItem('no9_content_v1',JSON.stringify(saved));
+  }
+  if(saved && saved.no9LensDepositRevision !== 'v4') {
+    (saved.models||[]).forEach(function(m){if(m.id==='zeiss200')m.deposit=0;});
+    (saved.faq||[]).forEach(function(q){if(q.q==='押金多少？什麼時候退？')q.a=window.SITE_CONTENT.faq.find(function(x){return x.q===q.q;}).a;});
+    saved.no9LensDepositRevision='v4';
+    localStorage.setItem('no9_content_v1',JSON.stringify(saved));
+  }
+  if(saved) window.SITE_CONTENT=Object.assign({},window.SITE_CONTENT,saved);
+ }catch(e){}
+ window.SITE_CONTENT.no9Revision='no9-v3-20261201';
+})();
 
-(function(){try{var s=JSON.parse(localStorage.getItem('no9_content_v1')||'null');if(s)window.SITE_CONTENT=Object.assign({},window.SITE_CONTENT,s);}catch(e){}})();
+window.SITE_CONTENT.no9LensDepositRevision='v4';

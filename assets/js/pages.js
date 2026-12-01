@@ -57,7 +57,7 @@
             '<div class="timeline">' + steps.map((s, i) => '<div class="' + (i <= idx ? "on" : "") + '">' + s + '</div>').join("") + '</div>' +
             '<div class="sum-row"><span>機型</span><b>' + o.modelName + (o.lens ? " ＋ " + o.lens : "") + '</b></div>' +
             '<div class="sum-row"><span>租期</span><b>' + o.start + " ~ " + o.end + "（" + o.days + " 天）</b></div>" +
-            '<div class="sum-row"><span>取機方式</span><b>' + (o.pickup === "post" ? "郵寄到府" : "捷運中山站面交") + '</b></div>' +
+            '<div class="sum-row"><span>取機方式</span><b>' + ({ post: "郵寄到府（運費 NT$250）" }[o.pickup] || "台北捷運中山站面交") + '</b></div>' +
             '<div class="sum-row"><span>應付總額</span><b>' + NT(o.total) + '</b></div>' +
             '<div class="sum-row"><span>已付訂金</span><b>' + NT(0) + '</b></div>' +
             '<div class="sum-row"><span>取機尾款</span><b>' + NT(o.balance) + '</b></div>' +
@@ -98,4 +98,9 @@
       copyText(txt, "訊息已複製，貼到 LINE 送出即可");
     });
   }
+
+  /* ---------- 匯款資訊複製 ---------- */
+  document.querySelectorAll("[data-bank-copy]").forEach((b) => {
+    b.addEventListener("click", () => copyText(b.dataset.bankCopy, "已複製：" + b.dataset.bankCopy));
+  });
 })();

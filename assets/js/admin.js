@@ -185,7 +185,7 @@
   function renderViewsEdit() {
     const box = $("#viewList");
     if (!Array.isArray(D.views)) D.views = [];
-    if (!D.views.length) { box.innerHTML = '<p class="sub">還沒有任何視角，按下面新增。</p>'; return; }
+    if (!D.views.length) { box.innerHTML = '<p class="sub">還沒有任何視角，按下面新增</p>'; return; }
     box.innerHTML = D.views.map((v, i) =>
       '<div class="row-card">' +
         '<div class="row-head"><b>視角 ' + (i + 1) + '</b><button class="mini del" type="button" data-del-view="' + i + '">刪除</button></div>' +
@@ -254,14 +254,14 @@
       '<div class="pbar"><i style="width:' + st.pct + '%"></i></div>' +
       '<p class="hint" style="font-size:12px;color:#5A5E80">' +
         (st.remain <= 0
-          ? '已經回本，之後的租金都是淨收入。'
+          ? '已經回本，之後的租金都是淨收入'
           : (st.daysLeft != null
               ? (st.daysLeft > 3650
-                  ? '近 30 天營收 ' + money(st.rev30) + '，平均每天 ' + money(st.perDay) + '。以目前速度要超過 10 年才回本，建議先確認購機成本與每月固定成本是否填對，或增加曝光與場次。'
-                  : '近 30 天營收 ' + money(st.rev30) + '，平均每天 ' + money(st.perDay) + '。照這個速度，還要約 <b>' + st.daysLeft + ' 天</b>（約 ' + (st.daysLeft / 30).toFixed(1) + ' 個月），預估 <b>' + etaTxt + '</b> 回本。')
-              : '目前還沒有足夠的營收紀錄可以估算，先完成一兩筆預約，或到下面填入成本。')) +
+                  ? '近 30 天營收 ' + money(st.rev30) + '，平均每天 ' + money(st.perDay) + '以目前速度要超過 10 年才回本，建議先確認購機成本與每月固定成本是否填對，或增加曝光與場次'
+                  : '近 30 天營收 ' + money(st.rev30) + '，平均每天 ' + money(st.perDay) + '照這個速度，還要約 <b>' + st.daysLeft + ' 天</b>（約 ' + (st.daysLeft / 30).toFixed(1) + ' 個月），預估 <b>' + etaTxt + '</b> 回本')
+              : '目前還沒有足夠的營收紀錄可以估算，先完成一兩筆預約，或到下面填入成本')) +
       '</p>' +
-      '<p class="hint" style="font-size:11.5px;color:#878BA8">計算方式：累計營收 = 訂單總額 − 押金（押金不算收入）；累計成本 = 各機型購機成本 ＋ 每月固定成本 × 經營月數（' + st.months + ' 個月）。</p>';
+      '<p class="hint" style="font-size:11.5px;color:#878BA8">計算方式：累計營收 = 訂單總額 − 押金（押金不算收入）；累計成本 = 各機型購機成本 ＋ 每月固定成本 × 經營月數（' + st.months + ' 個月）</p>';
     $("#crmCost").innerHTML =
       '<div class="grid2" style="margin-top:14px">' +
         '<div class="f"><label>每月固定成本（保險、耗材、運費補貼…）</label><input type="number" id="crmMonthly" value="' + (Number(c.monthly) || 0) + '"></div>' +
@@ -294,7 +294,7 @@
     let rows = Object.values(map).sort((a, b) => b.rev - a.rev);
     if (q) rows = rows.filter((r) => (r.name + r.phone + r.line).toLowerCase().indexOf(q) > -1);
     if (!rows.length) {
-      $("#crmList").innerHTML = '<p class="sub" style="margin-top:10px">這台裝置還沒有預約紀錄。客人在這台電腦／手機完成預約後就會出現在這裡。</p>';
+      $("#crmList").innerHTML = '<p class="sub" style="margin-top:10px">這台裝置還沒有預約紀錄客人在這台電腦／手機完成預約後就會出現在這裡</p>';
       return;
     }
     $("#crmList").innerHTML =

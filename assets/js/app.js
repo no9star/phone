@@ -6,6 +6,14 @@
 
   const CFG = window.SITE_CONFIG || {};
   const CT = window.SITE_CONTENT || {};
+
+  /* 匯款資訊（改這裡即可全站同步） */
+  const BANK = { bank: "台新銀行（812）", acct: "20511000236288", name: "劉*薇" };
+  const PICKUP_LABEL = {
+    meet: "台北捷運中山站面交",
+    post: "黑貓郵寄到府（運費 NT$250）"
+  };
+  function pickupLabel(v) { return PICKUP_LABEL[v] || PICKUP_LABEL.meet; }
   function applyContent() {
     document.querySelectorAll("[data-c]").forEach((el) => {
       const k = el.dataset.c;
@@ -171,8 +179,8 @@
   if (planBody) {
     const rows = MODELS.map((m) => '<tr><td data-label="機型"><b>' + m.name + '</b><small>' + m.spec + '</small></td>' +
       '<td data-label="日租金"><b>' + NT(m.price) + '</b></td>' +
-      '<td data-label="第 3 天起">' + NT(m.price3) + ' / 天</td>' +
-      '<td data-label="押金">' + NT(m.deposit) + '</td>' +
+      '<td data-label="第 3 天起">' + (m.price3 === m.price ? '依天數計' : NT(m.price3) + ' / 天') + '</td>' +
+      '<td data-label="押金">' + (Number(m.deposit) === 0 ? "-" : NT(m.deposit)) + '</td>' +
       '<td data-label="適合座位">' + (m.note || "—") + '</td></tr>').join("");
     const lensRows = MODELS.filter((m) => m.lens).map((m) => '<tr><td data-label="機型"><b>' + m.lens.name + '</b><small>搭配 ' + m.name + '，數量有限</small></td>' +
       '<td data-label="日租金"><b>' + NT(m.lens.price) + '</b></td>' +
@@ -352,7 +360,7 @@
     const box = $("#calSide");
     if (!box) return;
     if (!state.start || !state.end) {
-      box.innerHTML = '<div class="k">YOUR DATES</div><p class="empty">點一下開始日，再點結束日。<br>最少租借兩天。</p>';
+      box.innerHTML = '<div class="k">YOUR DATES</div><p class="empty">點一下開始日，再點結束日<br>最少租借兩天</p>';
       return;
     }
     const d = days();
@@ -386,13 +394,13 @@
         '<article class="model ' + (sel ? "sel " : "") + (sold ? "sold" : "") + '" data-id="' + m.id + '" tabindex="0" role="button" aria-pressed="' + sel + '" aria-disabled="' + sold + '">' +
           '<div class="model-art">' + (m.image ? '<img src="' + m.image + '" alt="' + m.name + '">' : phoneSvg) + '</div>' +
           '<div class="model-info">' +
-            '<h4>' + m.name + ' <span class="badge ' + (sold ? "full" : stock === 1 ? "few" : "ok") + '">' + (sold ? "此檔期已滿" : "尚有 " + stock + " 台") + '</span></h4>' +
+            '<h4>' + m.name + ' <span class="badge ' + (sold ? "full" : stock === 1 ? "few" : "ok") + '">' + (sold ? "此檔期已滿" : "可預約") + '</span></h4>' +
             '<div class="spec">' + m.spec + '</div>' +
-            '<div class="price"><b>' + NT(m.price) + '</b> / 天 <span class="n3">· 第 3 天起 ' + NT(m.price3) + '</span></div>' +
-            '<div class="dep">押金 ' + NT(m.deposit) + ' · 舊客半價 · ' + m.note + '</div>' +
+            '<div class="price"><b>' + NT(m.price) + '</b> / 天 <span class="n3">' + (m.price3 === m.price ? '· 依天數計' : '· 第 3 天起 ' + NT(m.price3)) + '</span></div>' +
+            '<div class="dep">押金 ' + (Number(m.deposit) === 0 ? "-" : NT(m.deposit)) + (m.note ? ' · ' + m.note : '') + '</div>' +
           '</div>' +
           '<div class="model-side">' +
-            '<div class="calc tnum">' + NT(m.price) + ' × ' + d + ' 天 = <b>' + NT(base) + '</b></div>' +
+            '<div class="calc tnum">' + (m.price3 === m.price || d <= 2 ? NT(m.price) + ' × ' + d + ' 天' : NT(m.price) + ' × 2 天 ＋ ' + NT(m.price3) + ' × ' + (d - 2) + ' 天') + ' = <b>' + NT(base) + '</b></div>' +
             '<div class="pick">' + (sold ? "額滿" : sel ? "✓ 已選擇" : "選擇此機型") + '</div>' +
           '</div>' +
         '</article>'
@@ -458,8 +466,8 @@
     idResult.innerHTML =
       '<div class="who"><span class="badge ' + (state.member ? "ok" : "few") + '">' + (state.member ? "舊客" : "新朋友") + '</span><b>' + p.replace(/(\d{4})(\d{3})(\d{3})/, "$1-$2-$3") + '</b></div>' +
       (state.member
-        ? '<p>歡迎回來。你的租借紀錄已套用 <b>押金半價</b> 與 <b>郵寄到府</b> 服務，確認頁會自動幫你算好。</p><div class="perk">押金減半，取機當日只收一半</div><div class="perk">可選擇黑貓郵寄到府（運費 NT$100）</div>'
-        : '<p>第一次來沒關係，現場面交約 10 分鐘。完成一次租借並歸還後，下次就升格舊客，押金直接半價。</p><div class="perk">捷運中山站一號出口面交</div><div class="perk">完成租借後自動累積舊客資格</div>');
+        ? '<p>歡迎回來，可選擇郵寄到府，押金依品項收取</p><div class="perk">黑貓郵寄到府（運費 NT$250）</div>'
+        : '<p>第一次來沒關係，現場面交約 10 分鐘完成一次租借並歸還後，下次即可選擇郵寄服務</p><div class="perk">捷運中山站一號出口面交</div><div class="perk">完成租借後自動累積舊客資格</div>');
     $("#idLabel").textContent = "重新確認";
     $("#next3").disabled = false;
     renderTicket();
@@ -524,8 +532,8 @@
       ["手機型號", m.name + (state.lens && m.lens ? " ＋ " + m.lens.name : "")],
       ["租金", NT(m.price) + " × 2 天" + (c.days > 2 ? " ＋ " + NT(m.price3) + " × " + (c.days - 2) + " 天" : "") + " = " + NT(c.base)],
       ["配件", c.lens + c.battery > 0 ? NT(c.lens + c.battery) : "無"],
-      ["押金", NT(c.deposit)],
-      ["取機方式", state.pickup === "post" ? "黑貓郵寄到府（運費 NT$100）" : "台北捷運中山站面交"],
+      ["押金", (Number(c.deposit) === 0 ? "-" : NT(c.deposit))],
+      ["取機方式", pickupLabel(state.pickup)],
       ["優惠折抵", state.couponOff > 0 ? "－ " + NT(state.couponOff) + "（" + state.coupon + "）" : "未使用"]
     ];
     $("#sumList").innerHTML = rows.map((r) => '<div class="sum-row"><span>' + r[0] + '</span><b>' + r[1] + '</b></div>').join("");
@@ -573,7 +581,7 @@
       '<div class="t-row"><span>取機</span><b>' + fmtShort(addDays(state.start, -1)) + ' 20:00 後</b></div>' +
       '<div class="t-row"><span>機型</span><b>' + (m ? m.name : "尚未選擇") + '</b></div>' +
       '<div class="t-row"><span>配件</span><b>' + (state.lens || state.battery ? [state.lens && m && m.lens ? "增距鏡" : "", state.battery ? "電池組" : ""].filter(Boolean).join("、") : "無") + '</b></div>' +
-      '<div class="t-row"><span>押金</span><b>' + (m ? NT(c.deposit) : "—") + '</b></div>' +
+      '<div class="t-row"><span>押金</span><b>' + (m ? (Number(c.deposit) === 0 ? "-" : NT(c.deposit)) : "—") + '</b></div>' +
       '<div class="foot"><span>TOTAL</span><b>' + (m ? NT(c.total) : "—") + '</b></div>';
   }
 
@@ -618,27 +626,40 @@
     }
     const panel = $('[data-step="6"]');
     panel.querySelector(".panel-head").style.display = "none";
+    const bankHTML =
+      '<div class="bank">' +
+        '<div class="bank-head"><b>匯款資訊</b><span>TRANSFER · 24H</span></div>' +
+        '<div class="bank-row"><span class="k">銀行</span><span class="v">' + BANK.bank + '</span><button class="bank-copy" type="button" data-copy="' + BANK.bank + '">複製</button></div>' +
+        '<div class="bank-row"><span class="k">帳號</span><span class="v mono">' + BANK.acct + '</span><button class="bank-copy" type="button" data-copy="' + BANK.acct + '">複製</button></div>' +
+        '<div class="bank-row"><span class="k">戶名</span><span class="v">' + BANK.name + '</span></div>' +
+        '<div class="bank-row"><span class="k">匯款金額</span><span class="v">' + NT(order.due) + '</span><button class="bank-copy" type="button" data-copy="' + order.due + '">複製</button></div>' +
+        '<div class="bank-note">轉帳時請在備註填寫訂單碼，戶名為個資遮蔽、以帳號為準。跨行手續費依匯款銀行規定。</div>' +
+      '</div>';
     panel.querySelector(".panel-body").innerHTML =
       '<div class="success">' +
         '<div class="seal">✓</div>' +
         '<h3>預約已送出</h3>' +
-        '<p class="sub">我們保留手機 24 小時。請在期限內完成訂金匯款，並把訂單碼傳到官方 LINE。</p>' +
+        '<p class="sub">我們保留手機 24 小時請在期限內完成訂金匯款，並把訂單碼傳到官方 LINE</p>' +
         '<div class="code-box"><span>ORDER CODE</span><b>' + order.code + '</b></div>' +
         '<div class="success-actions">' +
           '<button class="btn btn-sm" type="button" id="copyOrder">複製訂單資訊</button>' +
           '<a class="btn btn-sm btn-line" href="' + (CFG.lineUrl || "#") + '" target="_blank" rel="noopener">加 LINE 回傳截圖</a>' +
           '<a class="btn btn-sm btn-line" href="order.html">查詢訂單</a>' +
         '</div>' +
+        bankHTML +
         '<ol class="next-steps">' +
-          '<li><span class="n">01</span><span>24 小時內匯款訂金 <b>' + NT(order.due) + '</b> 至指定帳戶（訂單送出後由小編提供）。</span></li>' +
-          '<li><span class="n">02</span><span>把匯款截圖與訂單碼 <b>' + order.code + '</b> 傳到官方 LINE。</span></li>' +
-          '<li><span class="n">03</span><span>小編確認後會與你約定取機時間；取機當日結清尾款 <b>' + NT(order.balance) + '</b>。</span></li>' +
+          '<li><span class="n">01</span><span>24 小時內匯款訂金 <b>' + NT(order.due) + '</b> 至上方台新銀行帳戶，備註填訂單碼 <b>' + order.code + '</b>。</span></li>' +
+          '<li><span class="n">02</span><span>把匯款截圖與訂單碼傳到官方 LINE，小編會回覆「已保留」。</span></li>' +
+          '<li><span class="n">03</span><span>小編確認後會與你約定取機時間（取件方式：' + pickupLabel(order.pickup) + '）；取機當日結清尾款 <b>' + NT(order.balance) + '</b>。</span></li>' +
         '</ol>' +
-        '<p class="small muted" style="margin-top:18px">訂單資料保存在你這台裝置的瀏覽器，換裝置查詢請輸入訂單碼。</p>' +
+        '<p class="small muted" style="margin-top:18px">訂單資料保存在你這台裝置的瀏覽器，換裝置或清除瀏覽器資料後可能查不到，請透過 LINE 聯繫小編</p>' +
       '</div>';
     panel.querySelector(".panel-foot").style.display = "none";
+    panel.querySelectorAll(".bank-copy").forEach((b) => {
+      b.addEventListener("click", () => copyText(b.dataset.copy, "已複製：" + b.dataset.copy));
+    });
     $("#copyOrder").addEventListener("click", () => {
-      const txt = "【玖號追星日常 預約】\n訂單碼：" + order.code + "\n機型：" + order.modelName + "\n租期：" + order.start + " ~ " + order.end + "（" + order.days + " 天）\n應付總額：NT$" + order.total + "\n訂金：NT$" + order.due + "\n姓名：" + order.name;
+      const txt = "【玖號追星日常 預約】\n訂單碼：" + order.code + "\n機型：" + order.modelName + "\n租期：" + order.start + " ~ " + order.end + "（" + order.days + " 天）\n取件方式：" + pickupLabel(order.pickup) + "\n應付總額：NT$" + order.total + "\n訂金：NT$" + order.due + "\n尾款：NT$" + order.balance + "\n姓名：" + order.name + "\n\n【匯款資訊】\n" + BANK.bank + "\n帳號 " + BANK.acct + "\n戶名 " + BANK.name + "\n（備註請填訂單碼）";
       copyText(txt, "訂單資訊已複製，貼到 LINE 即可");
     });
     stepEls.forEach((el) => { el.classList.add("done"); el.classList.remove("active"); });

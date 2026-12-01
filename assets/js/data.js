@@ -4,9 +4,7 @@ const C = window.SITE_CONTENT || {};
 const MODELS = Array.isArray(C.models) ? C.models : [];
 const COUPONS = Array.isArray(C.coupons) ? C.coupons : [];
 const FAQ = Array.isArray(C.faq) ? C.faq : [];
-const ACCESSORIES = [
-  { id: "battery", name: "備用電池組（含行動電源）", price: 50, desc: "演唱會錄整場必備，歸還時充飽即可" }
-];
+const ACCESSORIES = [];
 
 const TERMS = [
   { h: "一、租借資格", p: ["承租人須年滿 18 歲，並具備中華民國身分證或其他可證明本人身分之證件正本。未滿 18 歲者須由法定代理人共同簽署。"] },
