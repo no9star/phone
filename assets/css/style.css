@@ -362,6 +362,20 @@ section[id]{scroll-margin-top:86px}
 .notice{margin-top:16px;border:1px dashed var(--line-strong);border-radius:6px;padding:14px 16px;font-size:12px;line-height:1.85;color:var(--ink-2);background:rgba(252,250,244,.6)}
 .notice b{color:var(--ink)}
 
+/* 匯款帳號卡 */
+.bank{margin-top:20px;text-align:left;border:1px solid var(--line-strong);border-radius:8px;background:rgba(255,255,255,.66);overflow:hidden}
+.bank-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 16px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.55)}
+.bank-head b{font-size:13px;letter-spacing:.06em;color:var(--ink)}
+.bank-head span{font-family:var(--mono);font-size:9.5px;letter-spacing:.2em;color:var(--muted)}
+.bank-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 16px;border-bottom:1px solid rgba(43,49,80,.07);font-size:13px}
+.bank-row:last-of-type{border-bottom:0}
+.bank-row .k{color:var(--muted);flex-shrink:0;font-size:12px}
+.bank-row .v{font-weight:500;color:var(--ink);text-align:right;word-break:break-all}
+.bank-row .v.mono{font-family:var(--mono);font-size:15px;letter-spacing:.06em}
+.bank-copy{border:1px solid var(--line-strong);background:#fff;border-radius:4px;font-size:11px;padding:5px 9px;color:var(--ink-2);cursor:pointer;flex-shrink:0;font-family:var(--sans)}
+.bank-copy:hover{background:var(--paper-soft)}
+.bank-note{padding:11px 16px;font-size:11.5px;color:var(--muted);line-height:1.85;background:rgba(252,250,244,.55);border-top:1px dashed var(--line)}
+
 /* success */
 .success{text-align:center;padding:18px 0 6px}
 .success .seal{width:76px;height:76px;border:1px solid var(--sage);border-radius:50%;margin:0 auto 20px;display:grid;place-items:center;color:var(--ok);background:var(--sage-soft);font-size:28px}
@@ -384,7 +398,7 @@ table.price tbody tr:last-child td{border-bottom:0}
 table.price td b{font-family:var(--serif);font-size:16px;font-weight:600}
 table.price small{display:block;color:var(--muted);font-size:11.5px;font-family:var(--sans)}
 
-.handover{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.handover{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:24px}
 .hand-card{border:1px solid var(--line);border-radius:10px;padding:30px;background:var(--card);position:relative;overflow:hidden}
 .hand-card .tag{font-family:var(--mono);font-size:9.5px;letter-spacing:.2em;color:var(--accent);margin-bottom:12px}
 .hand-card h3{font-size:19px;letter-spacing:.04em;margin-bottom:9px}
@@ -993,3 +1007,41 @@ input,textarea,select{background:rgba(255,255,255,.78)}
 .view-empty{padding:40px 24px;text-align:center;border:1px dashed rgba(43,47,76,.2);border-radius:12px;color:#6E7391;font-size:13px}
 @media(max-width:980px){.view-grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:680px){.view-grid{grid-template-columns:1fr;gap:16px}}
+
+/* =========================================================
+   V7 — 服務中心（伸縮選單頁）
+   ========================================================= */
+.svc-wrap{display:grid;grid-template-columns:1.55fr 1fr;gap:26px;align-items:start}
+.svc-list{display:flex;flex-direction:column;gap:10px}
+.svc{background:rgba(255,255,255,.68);border:1px solid rgba(255,255,255,.82);border-radius:12px;
+  box-shadow:0 22px 44px -40px rgba(64,58,88,.55);overflow:hidden;transition:border-color .25s,background .25s}
+.svc[open]{background:rgba(255,255,255,.8)}
+.svc summary{display:flex;align-items:center;gap:16px;padding:17px 20px;cursor:pointer;list-style:none}
+.svc summary::-webkit-details-marker{display:none}
+.svc summary:hover .svc-txt{color:#3B3568}
+.svc-n{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;color:#8A8FB0;min-width:22px}
+.svc-t{flex:1;display:flex;flex-direction:column;gap:4px;font-family:var(--serif);font-size:17px;letter-spacing:.03em;color:#2B2F4C;transition:.2s}
+.svc-txt{flex:1;display:flex;flex-direction:column;gap:3px;font-family:var(--serif);font-size:17px;letter-spacing:.03em;color:#2B2F4C;transition:.2s}
+.svc-t small{font-family:var(--sans);font-size:12px;letter-spacing:.02em;color:#7A7FA0}
+.svc-chev{width:27px;height:27px;border-radius:50%;border:1px solid rgba(43,47,76,.22);display:grid;place-items:center;
+  font-size:13px;line-height:1;color:#5A5E80;transition:.28s;flex:0 0 auto}
+.svc[open] .svc-chev{transform:rotate(45deg);background:linear-gradient(135deg,#6C79B6,#98A2D6);color:#fff;border-color:transparent}
+.svc-body{padding:0 20px 20px 58px;font-size:13px;line-height:1.9;color:#4C5170}
+.svc-body p{margin:0 0 14px}
+.svc-side{display:flex;flex-direction:column;gap:12px;position:sticky;top:96px}
+.svc-card{background:rgba(255,255,255,.7);border:1px solid rgba(255,255,255,.85);border-radius:12px;padding:22px;
+  box-shadow:0 22px 44px -40px rgba(64,58,88,.55)}
+.svc-card.soft{background:rgba(255,248,242,.66)}
+.svc-card .k{font-family:var(--mono);font-size:9.5px;letter-spacing:.22em;color:#8A8FB0;margin-bottom:8px}
+.svc-card h3{font-family:var(--serif);font-size:18px;letter-spacing:.03em;margin:0 0 8px;color:#2B2F4C}
+.svc-card p{font-size:12.5px;line-height:1.85;color:#4C5170;margin:0 0 12px}
+@media(max-width:900px){
+  .svc-wrap{grid-template-columns:1fr;gap:18px}
+  .svc-side{position:static;order:2}
+  .svc-body{padding-left:20px}
+}
+
+/* v3: original layout, product photos shown without cropping */
+.hero-tagline{font-size:15px;color:#6E7391;line-height:1.7;margin:-6px 0 14px}
+.model-art img{object-fit:contain;background:#fff;filter:none}
+.model-art::after{display:none}
