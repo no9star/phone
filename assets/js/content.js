@@ -196,3 +196,17 @@ window.SITE_CONTENT = {
 })();
 
 window.SITE_CONTENT.no9LensDepositRevision='v4';
+
+/* v5: new uploaded concert videos, preserve old recordings */
+(function(){
+ var newViews=[{"id": "no9-s26u-arena-20261201", "venue": "台北小巨蛋", "seat": "", "model": "Galaxy S26 Ultra", "title": "S26U 小巨蛋實拍", "desc": "", "video": "assets/video/s26u-taipei-arena.mp4", "poster": "assets/img/s26u-arena-poster.jpg"}, {"id": "no9-x500-concert-20261201", "venue": "演唱會", "seat": "", "model": "Vivo X500", "title": "X500 演唱會實拍", "desc": "", "video": "assets/video/x500-concert.mp4", "poster": "assets/img/x500-concert-poster.jpg"}];
+ function merge(list){return newViews.concat((Array.isArray(list)?list:[]).filter(function(v){return !newViews.some(function(n){return n.id===v.id;});}));}
+ try{
+  var saved=JSON.parse(localStorage.getItem('no9_content_v1')||'null');
+  if(!saved || saved.no9VideoRevision!=='v5'){
+   window.SITE_CONTENT.views=merge(window.SITE_CONTENT.views);
+   if(saved){saved.views=window.SITE_CONTENT.views;saved.no9VideoRevision='v5';localStorage.setItem('no9_content_v1',JSON.stringify(saved));}
+  }
+ }catch(e){window.SITE_CONTENT.views=merge(window.SITE_CONTENT.views);}
+ window.SITE_CONTENT.no9VideoRevision='v5';
+})();

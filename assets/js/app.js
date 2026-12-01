@@ -44,7 +44,10 @@
       box.innerHTML = list.slice(0, max).map((v) => {
         const id = ytId(v.video);
         const poster = v.poster || (id ? "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg" : "");
-        const media = id
+        const localVideo = /^assets\/video\/[a-zA-Z0-9_-]+\.mp4$/.test(String(v.video || "")) ? v.video : "";
+        const media = localVideo
+          ? '<div class="view-media local-video"><video controls playsinline preload="metadata" poster="' + escH(poster) + '" aria-label="' + escH(v.title || "演唱會實拍") + '"><source src="' + escH(localVideo) + '" type="video/mp4">你的瀏覽器不支援影片播放</video></div>'
+          : id
           ? '<button class="view-media" type="button" data-play="' + id + '" aria-label="播放 ' + escH(v.title || v.seat) + '">' +
               (poster ? '<img src="' + escH(poster) + '" alt="" loading="lazy">' : "") +
               '<span class="view-play">▶</span></button>'
