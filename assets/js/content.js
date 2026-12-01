@@ -210,3 +210,22 @@ window.SITE_CONTENT.no9LensDepositRevision='v4';
  }catch(e){window.SITE_CONTENT.views=merge(window.SITE_CONTENT.views);}
  window.SITE_CONTENT.no9VideoRevision='v5';
 })();
+
+/* v6: restore product notes and remove unused sample video cards */
+(function(){
+ var notes={s26u:'內場與前排首選，成片最穩',x500:'三樓看台、山頂座位專用'};
+ function clean(list){return (Array.isArray(list)?list:[]).filter(function(v){return !( ['v1','v2','v3'].includes(v.id) && !String(v.video||'').trim());});}
+ function update(d){
+  (d.models||[]).forEach(function(m){if(Object.prototype.hasOwnProperty.call(notes,m.id))m.note=notes[m.id];});
+  d.views=clean(d.views);
+  d.no9DescriptionRevision='v6';
+ }
+ try{
+  var saved=JSON.parse(localStorage.getItem('no9_content_v1')||'null');
+  if(!saved || saved.no9DescriptionRevision!=='v6'){
+   update(window.SITE_CONTENT);
+   if(saved){saved.models=window.SITE_CONTENT.models;saved.views=window.SITE_CONTENT.views;saved.no9DescriptionRevision='v6';localStorage.setItem('no9_content_v1',JSON.stringify(saved));}
+  }
+ }catch(e){update(window.SITE_CONTENT);}
+ window.SITE_CONTENT.no9DescriptionRevision='v6';
+})();
