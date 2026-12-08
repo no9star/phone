@@ -227,62 +227,151 @@
   function readOrders() {
     try { return JSON.parse(localStorage.getItem("no9_orders_v1") || "[]"); } catch (e) { return []; }
   }
-  function crmStats() {
-    if (!D.costs) D.costs = { monthly: 0, startDate: "", models: {} };
-    const c = D.costs; c.models = c.models || {};
+  function migrateCosts() {
+    const c = D.costs || (D.costs = {});
+    if (!Array.isArray(c.items)) {
+      const items = [];
+      const old = c.models || {};
+      (D.models || []).forEach((m) => {
+        const v = Number(old[m.id]) || 0;
+        if (v > 0) items.push({ id: "buy-" + m.id, name: m.name + " 購機", amount: v, kind: "once", modelId: m.id });
+      });
+      if (Number(c.monthly) > 0) items.push({ id: "monthly-1", name: "每月固定支出", amount: Number(c.monthly), kind: "monthly", modelId: "" });
+      c.items = items;
+      delete c.models;
+      delete c.monthly;
+    }
+    c.items.forEach((it) => {
+      if (!it.kind) it.kind = "once";
+      if (it.modelId === undefined) it.modelId = "";
+      if (!it.id) it.id = "it-" + Math.random().toString(36).slice(2, 9);
+      it.amount = Number(it.amount) || 0;
+    });
+    if (!c.startDate) c.startDate = "";
+    return c;
+  }
+  function monthsRunning() {
+    const s = D.costs.startDate ? new Date(D.costs.startDate + "T00:00:00") : null;
+    if (!s) return 1;
+    return Math.max(1, Math.ceil((Date.now() - s) / (1000 * 60 * 60 * 24 * 30.4)));
+  }
+  function itemTotal(it) {
+    const months = monthsRunning();
+    return (Number(it.amount) || 0) * (it.kind === "monthly" ? months : 1);
+  }
+  function costStats() {
+    const c = migrateCosts();
+    const months = monthsRunning();
     const orders = readOrders().filter((o) => o.status !== "已取消");
+    const totalCost = c.items.reduce((s, it) => s + itemTotal(it), 0);
     const revenue = orders.reduce((s, o) => s + Math.max(0, (Number(o.total) || 0) - (Number(o.deposit) || 0)), 0);
-    const invest = (D.models || []).reduce((s, m) => s + (Number(c.models[m.id]) || 0), 0);
-    const start = c.startDate ? new Date(c.startDate + "T00:00:00") : null;
-    const now = new Date();
-    const months = start ? Math.max(1, Math.ceil((now - start) / (1000 * 60 * 60 * 24 * 30.4))) : 1;
-    const runCost = (Number(c.monthly) || 0) * months;
-    const totalCost = invest + runCost;
-    const remain = Math.max(0, totalCost - revenue);
-    const pct = totalCost > 0 ? Math.min(100, Math.round((revenue / totalCost) * 100)) : 0;
-    const d30 = new Date(now.getTime() - 30 * 864e5);
-    const rev30 = orders.filter((o) => o.created && new Date(o.created) >= d30)
-      .reduce((s, o) => s + Math.max(0, (Number(o.total) || 0) - (Number(o.deposit) || 0)), 0);
-    const perDay = rev30 > 0 ? rev30 / 30 : (orders.length ? revenue / Math.max(30, months * 30.4) : 0);
-    const daysLeft = perDay > 0 ? Math.ceil(remain / perDay) : null;
-    const eta = daysLeft != null ? new Date(now.getTime() + daysLeft * 864e5) : null;
-    return { orders, revenue, invest, runCost, totalCost, remain, pct, rev30, perDay, daysLeft, eta, months };
+    const rows = (D.models || []).map((m) => {
+      const own = c.items.filter((it) => it.modelId === m.id);
+      const cost = own.reduce((s, it) => s + itemTotal(it), 0);
+      const mine = orders.filter((o) => o.modelId === m.id);
+      const rev = mine.reduce((s, o) => s + Math.max(0, (Number(o.total) || 0) - (Number(o.deposit) || 0)), 0);
+      const avg = mine.length ? rev / mine.length : Number(m.price || 0) * 2;
+      const remain = Math.max(0, cost - rev);
+      return {
+        id: m.id, name: m.name, cost, rev, count: mine.length, avg, remain,
+        pct: cost > 0 ? Math.min(100, Math.round((rev / cost) * 100)) : 0,
+        need: remain > 0 && avg > 0 ? Math.ceil(remain / avg) : 0
+      };
+    });
+    const sharedItems = c.items.filter((it) => !it.modelId);
+    const sharedCost = sharedItems.reduce((s, it) => s + itemTotal(it), 0);
+    const known = new Set((D.models || []).map((m) => m.id));
+    const otherRev = orders.filter((o) => !known.has(o.modelId)).reduce((s, o) => s + Math.max(0, (Number(o.total) || 0) - (Number(o.deposit) || 0)), 0);
+    return {
+      months, totalCost, revenue, rows, sharedCost, sharedItems,
+      once: c.items.filter((it) => it.kind !== "monthly").reduce((s, it) => s + Number(it.amount || 0), 0),
+      perMonth: c.items.filter((it) => it.kind === "monthly").reduce((s, it) => s + Number(it.amount || 0), 0),
+      otherRev,
+      remain: Math.max(0, totalCost - revenue),
+      pct: totalCost > 0 ? Math.min(100, Math.round((revenue / totalCost) * 100)) : 0
+    };
   }
   function renderCrm() {
-    const st = crmStats();
+    const st = costStats();
     const c = D.costs;
-    const etaTxt = st.eta ? (st.eta.getFullYear() + "/" + String(st.eta.getMonth() + 1).padStart(2, "0") + "/" + String(st.eta.getDate()).padStart(2, "0")) : "—";
+    const bar = (pct) => '<div class="pbar"><i style="width:' + Math.min(100, Math.max(0, pct)) + '%"></i></div>';
+    let cards = st.rows.map((r) => {
+      const done = r.cost > 0 && r.rev >= r.cost;
+      return '<div class="unit">' +
+        '<div class="unit-head"><b>' + esc(r.name) + '</b><span class="' + (done ? "ok" : "") + '">' + (r.cost > 0 ? (done ? "已回本" : r.pct + "%") : "未設定成本") + '</span></div>' +
+        bar(r.cost > 0 ? r.pct : 0) +
+        '<dl class="unit-ledger">' +
+          '<div><dt>成本</dt><dd>' + (r.cost > 0 ? money(r.cost) : '—') + '</dd></div>' +
+          '<div><dt>已收租金</dt><dd>' + money(r.rev) + ' · ' + r.count + ' 單</dd></div>' +
+          '<div><dt>尚差</dt><dd>' + (r.remain > 0 ? money(r.remain) : "0") + '</dd></div>' +
+          '<div><dt>還需單數</dt><dd>' + (r.remain <= 0 ? "—" : (r.need ? r.need + ' 單（以 ' + money(r.avg) + '/單估）' : "—")) + '</dd></div>' +
+        '</dl></div>';
+    }).join("");
+    const sharedRevless = st.sharedCost;
+    cards += '<div class="unit shared">' +
+      '<div class="unit-head"><b>共同支出</b><span>不計入單機</span></div>' +
+      '<dl class="unit-ledger">' +
+        '<div><dt>筆數</dt><dd>' + (st.sharedItems.length ? st.sharedItems.length + ' 筆' : '—') + '</dd></div>' +
+        '<div><dt>金額</dt><dd>' + money(sharedRevless) + '</dd></div>' +
+      '</dl>' +
+      '<p class="unit-note">廣告、耗材、運費補貼這類不分機型的支出放這裡，只算進總表，不影響單機回本</p></div>';
+
     $("#crmDash").innerHTML =
       '<div class="kpis">' +
-        '<div class="kpi"><div class="k">累計營收</div><b>' + money(st.revenue) + '</b></div>' +
-        '<div class="kpi"><div class="k">累計成本</div><b>' + money(st.totalCost) + '</b></div>' +
-        '<div class="kpi"><div class="k">回本進度</div><b>' + st.pct + '%</b></div>' +
+        '<div class="kpi"><div class="k">總支出</div><b>' + money(st.totalCost) + '</b></div>' +
+        '<div class="kpi"><div class="k">總租金收入</div><b>' + money(st.revenue) + '</b></div>' +
+        '<div class="kpi"><div class="k">整體回本</div><b>' + st.pct + '%</b></div>' +
         '<div class="kpi"><div class="k">尚差</div><b>' + money(st.remain) + '</b></div>' +
-      '</div>' +
-      '<div class="pbar"><i style="width:' + st.pct + '%"></i></div>' +
-      '<p class="hint" style="font-size:12px;color:#5A5E80">' +
-        (st.remain <= 0
-          ? '已經回本，之後的租金都是淨收入'
-          : (st.daysLeft != null
-              ? (st.daysLeft > 3650
-                  ? '近 30 天營收 ' + money(st.rev30) + '，平均每天 ' + money(st.perDay) + '以目前速度要超過 10 年才回本，建議先確認購機成本與每月固定成本是否填對，或增加曝光與場次'
-                  : '近 30 天營收 ' + money(st.rev30) + '，平均每天 ' + money(st.perDay) + '照這個速度，還要約 <b>' + st.daysLeft + ' 天</b>（約 ' + (st.daysLeft / 30).toFixed(1) + ' 個月），預估 <b>' + etaTxt + '</b> 回本')
-              : '目前還沒有足夠的營收紀錄可以估算，先完成一兩筆預約，或到下面填入成本')) +
+      '</div>' + bar(st.pct) +
+      '<p class="hint" style="font-size:11.5px;color:#5A5E80">' +
+        '一次性支出 ' + money(st.once) + '　·　每月支出 ' + money(st.perMonth) + ' × ' + st.months + ' 個月 ＝ ' + money(st.perMonth * st.months) + '<br>' +
+        '租金收入只計算「訂單總額 − 押金」，押金是代收，不算收入' +
+        (st.otherRev > 0 ? '<br>另有 ' + money(st.otherRev) + ' 來自已不在清單的舊機型訂單' : '') +
       '</p>' +
-      '<p class="hint" style="font-size:11.5px;color:#878BA8">計算方式：累計營收 = 訂單總額 − 押金（押金不算收入）；累計成本 = 各機型購機成本 ＋ 每月固定成本 × 經營月數（' + st.months + ' 個月）</p>';
+      '<h3 style="font-size:14px;margin:20px 0 8px">單機回本狀況</h3>' +
+      '<div class="units">' + cards + '</div>';
+
     $("#crmCost").innerHTML =
-      '<div class="grid2" style="margin-top:14px">' +
-        '<div class="f"><label>每月固定成本（保險、耗材、運費補貼…）</label><input type="number" id="crmMonthly" value="' + (Number(c.monthly) || 0) + '"></div>' +
-        '<div class="f"><label>開始營運日</label><input type="date" id="crmStart" value="' + esc(c.startDate || "") + '"></div>' +
-      '</div>' +
+      '<h3 style="font-size:14px;margin:18px 0 6px">支出明細</h3>' +
+      '<p class="sub" style="margin-bottom:10px">一筆一列，系統自動加總；每月型會乘上經營月數，單機型只算該台的收入與成本</p>' +
       '<div class="grid2">' +
-        (D.models || []).map((m) => '<div class="f"><label>' + esc(m.name) + ' 購機成本</label><input type="number" data-cost-model="' + m.id + '" value="' + (Number(c.models[m.id]) || 0) + '"></div>').join("") +
+        '<div class="f"><label>開始營運日</label><input type="date" id="crmStart" value="' + esc(c.startDate || "") + '"></div>' +
+        '<div class="f"><label>已計算月數</label><input type="text" value="' + st.months + ' 個月（依開始營運日自動算）" readonly></div>' +
       '</div>' +
-      '<p class="hint" style="font-size:11.5px;color:#5A5E80">目前投入：購機 ' + money(st.invest) + ' ＋ 營運 ' + money(st.runCost) + ' ＝ ' + money(st.totalCost) + '</p>';
-    $("#crmMonthly").addEventListener("change", (e) => { D.costs.monthly = Number(e.target.value) || 0; renderCrm(); msg("有未儲存的修改"); });
+      '<table class="ledger"><thead><tr><th style="width:34%">項目</th><th>類型</th><th>歸屬</th><th style="width:16%">金額</th><th style="width:56px"></th></tr></thead><tbody>' +
+      (c.items.length
+        ? c.items.map((it, i) =>
+          '<tr>' +
+            '<td><input data-ci="' + i + '" data-cif="name" value="' + esc(it.name || "") + '" placeholder="例如 S26 Ultra 購機"></td>' +
+            '<td><select data-ci="' + i + '" data-cif="kind"><option value="once"' + (it.kind !== "monthly" ? " selected" : "") + '>一次性</option><option value="monthly"' + (it.kind === "monthly" ? " selected" : "") + '>每月</option></select></td>' +
+            '<td><select data-ci="' + i + '" data-cif="modelId"><option value="">共同</option>' +
+              (D.models || []).map((m) => '<option value="' + m.id + '"' + (it.modelId === m.id ? " selected" : "") + '>' + esc(m.name) + '</option>').join("") +
+            '</select></td>' +
+            '<td><input type="number" data-ci="' + i + '" data-cif="amount" value="' + (Number(it.amount) || 0) + '"></td>' +
+            '<td><button class="mini del" type="button" data-del-cost="' + i + '">刪除</button></td>' +
+          '</tr>').join("")
+        : '<tr><td colspan="5" style="color:#878BA8">還沒有支出項目，按下面新增</td></tr>') +
+      '</tbody><tfoot><tr><td colspan="3">合計（一次性 ' + money(st.once) + '・每月 ' + money(st.perMonth) + '）</td><td><b>' + money(st.totalCost) + '</b></td><td></td></tr></tfoot></table>' +
+      '<button class="add" type="button" id="addCost">＋ 新增支出項目</button>';
+
     $("#crmStart").addEventListener("change", (e) => { D.costs.startDate = e.target.value; renderCrm(); msg("有未儲存的修改"); });
-    $$("[data-cost-model]").forEach((el) => el.addEventListener("change", () => {
-      D.costs.models[el.dataset.costModel] = Number(el.value) || 0; renderCrm(); msg("有未儲存的修改");
+    $("#addCost").addEventListener("click", () => {
+      D.costs.items.push({ id: "it-" + Math.random().toString(36).slice(2, 9), name: "", amount: 0, kind: "once", modelId: "" });
+      renderCrm(); msg("已新增一列，記得填金額");
+    });
+    $$("[data-ci]").forEach((el) => el.addEventListener("input", () => {
+      const it = D.costs.items[Number(el.dataset.ci)];
+      const f = el.dataset.cif;
+      it[f] = f === "amount" ? Number(el.value) || 0 : el.value;
+      msg("有未儲存的修改");
+    }));
+    $$("[data-ci]").forEach((el) => el.addEventListener("change", () => {
+      const it = D.costs.items[Number(el.dataset.ci)];
+      const f = el.dataset.cif;
+      if (f === "kind" || f === "modelId") { renderCrm(); msg("有未儲存的修改"); }
+    }));
+    $$("[data-del-cost]").forEach((b) => b.addEventListener("click", () => {
+      D.costs.items.splice(Number(b.dataset.delCost), 1); renderCrm(); msg("已刪除，記得儲存");
     }));
     renderCrmList();
   }
