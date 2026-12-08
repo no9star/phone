@@ -78,7 +78,15 @@
       const m = D.models[Number(el.dataset.i)];
       const f = el.dataset.mf;
       if (f === "lensName") { m.lens = m.lens || { name: "", price: 0 }; m.lens.name = el.value; if (!el.value) m.lens = null; }
-      else if (f === "lensPrice") { if (m.lens) m.lens.price = Number(el.value); }
+      else if (f === "lensPrice") {
+        if (m.lens) {
+          m.lens.price = Number(el.value);
+          if (m.lens.productId) {
+            const prod = D.models.find((x) => x.id === m.lens.productId);
+            if (prod) prod.price = Number(el.value);
+          }
+        }
+      }
       else if (["price", "price3", "deposit", "capacity"].includes(f)) m[f] = Number(el.value);
       else m[f] = el.value;
       msg("有未儲存的修改");

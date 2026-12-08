@@ -185,7 +185,7 @@
       '<td data-label="第 3 天起">' + (m.price3 === m.price ? '依天數計' : NT(m.price3) + ' / 天') + '</td>' +
       '<td data-label="押金">' + (Number(m.deposit) === 0 ? "-" : NT(m.deposit)) + '</td>' +
       '<td data-label="適合座位">' + (m.note || "—") + '</td></tr>').join("");
-    const lensRows = MODELS.filter((m) => m.lens).map((m) => '<tr><td data-label="機型"><b>' + m.lens.name + '</b><small>搭配 ' + m.name + '，數量有限</small></td>' +
+    const lensRows = MODELS.filter((m) => m.lens && !MODELS.some((x) => x.id === m.lens.productId)).map((m) => '<tr><td data-label="機型"><b>' + m.lens.name + '</b><small>搭配 ' + m.name + '，數量有限</small></td>' +
       '<td data-label="日租金"><b>' + NT(m.lens.price) + '</b></td>' +
       '<td data-label="第 3 天起">依天數計</td><td data-label="押金">—</td>' +
       '<td data-label="適合座位">' + (m.note || "—") + '</td></tr>').join("");
@@ -251,12 +251,27 @@
     return Math.round((state.end - state.start) / 86400000) + 1;
   }
   function model() { return MODELS.find((m) => m.id === state.model) || null; }
+  function lensOf(m) {
+    if (!m || !m.lens) return null;
+    let price = Number(m.lens.price || 0);
+    if (m.lens.productId) {
+      const p = MODELS.find((x) => x.id === m.lens.productId);
+      if (p) price = Number(p.price || 0);
+    }
+    return { name: m.lens.name, price: price, productId: m.lens.productId || "" };
+  }
+  function lensStock(m) {
+    const L = lensOf(m);
+    if (!L || !L.productId || !state.start || !state.end) return 99;
+    const d = days();
+    return Math.min.apply(null, Array.from({ length: d }, (_, i) => stockOf(L.productId, dateKey(addDays(state.start, i)))).concat([99]));
+  }
   function calc() {
     const m = model();
     const d = days();
     if (!m || d < 2) return { rent: 0, base: 0, lens: 0, battery: 0, deposit: 0, shipping: 0, total: 0, due: 0, balance: 0, days: d };
     const base = d <= 2 ? m.price * d : m.price * 2 + m.price3 * (d - 2);
-    const lens = state.lens && m.lens ? m.lens.price * d : 0;
+    const lens = state.lens && lensOf(m) ? lensOf(m).price * d : 0;
     const battery = state.battery ? 50 * d : 0;
     const rent = base + lens + battery;
     const deposit = Math.round(m.deposit);
@@ -430,11 +445,15 @@
     if (!wrap || !m) return;
     const d = days();
     let html = "";
-    if (m.lens) {
-      html += '<div class="addon ' + (state.lens ? "on" : "") + '" data-add="lens">' +
-        '<div class="ic">◉</div><div class="txt"><b>' + m.lens.name + '</b><span>搭配 ' + m.name + ' 使用 · 山頂也能拍到表情</span></div>' +
-        '<div class="p tnum">' + NT(m.lens.price) + ' / 天<br><span class="muted small">' + NT(m.lens.price * d) + ' / ' + d + ' 天</span></div>' +
-        '<button type="button" class="tog">' + (state.lens ? "已加購" : "加購") + '</button></div>';
+    const L = lensOf(m);
+    if (L && m.id !== L.productId) {
+      const ls = lensStock(m);
+      const out = ls < 1;
+      if (out) state.lens = false;
+      html += '<div class="addon ' + (state.lens ? "on" : "") + (out ? " sold" : "") + '" data-add="lens">' +
+        '<div class="ic">◉</div><div class="txt"><b>' + L.name + '</b><span>' + (out ? "此檔期已被借出，改期或單獨預約鏡頭" : "搭配 " + m.name + " 加購 · 山頂也能拍到表情") + '</span></div>' +
+        '<div class="p tnum">' + NT(L.price) + ' / 天<br><span class="muted small">' + NT(L.price * d) + ' / ' + d + ' 天</span></div>' +
+        '<button type="button" class="tog"' + (out ? " disabled" : "") + '>' + (out ? "此檔期無鏡頭" : state.lens ? "已加購" : "加購") + '</button></div>';
     }
     html += ACCESSORIES.map((a) =>
       '<div class="addon ' + (state.battery ? "on" : "") + '" data-add="battery">' +
@@ -445,7 +464,7 @@
     wrap.innerHTML = html;
     $$("[data-add]", wrap).forEach((el) => {
       el.addEventListener("click", () => {
-        if (el.dataset.add === "lens") state.lens = !state.lens;
+        if (el.dataset.add === "lens") { if (lensStock(m) < 1) return; state.lens = !state.lens; }
         if (el.dataset.add === "battery") state.battery = !state.battery;
         renderAddons(); renderTicket();
       });
@@ -532,7 +551,7 @@
       ["取機時間", fmtDate(addDays(state.start, -1)) + " 20:00 後"],
       ["租借期間", fmtDate(state.start) + " – " + fmtDate(state.end) + "（" + c.days + " 天）"],
       ["還機時間", fmtDate(addDays(state.end, 1)) + " 20:00 前"],
-      ["手機型號", m.name + (state.lens && m.lens ? " ＋ " + m.lens.name : "")],
+      ["手機型號", m.name + (state.lens && lensOf(m) ? " ＋ " + lensOf(m).name : "")],
       ["租金", NT(m.price) + " × 2 天" + (c.days > 2 ? " ＋ " + NT(m.price3) + " × " + (c.days - 2) + " 天" : "") + " = " + NT(c.base)],
       ["配件", c.lens + c.battery > 0 ? NT(c.lens + c.battery) : "無"],
       ["押金", (Number(c.deposit) === 0 ? "-" : NT(c.deposit))],
@@ -607,7 +626,7 @@
       start: dateKey(state.start),
       end: dateKey(state.end),
       days: c.days,
-      lens: state.lens && m.lens ? m.lens.name : "",
+      lens: state.lens && lensOf(m) ? lensOf(m).name : "",
       battery: state.battery,
       pickup: state.pickup,
       rent: c.rent,

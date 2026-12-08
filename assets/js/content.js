@@ -26,7 +26,7 @@ window.SITE_CONTENT = {
       "deposit": 5000,
       "capacity": 2,
       "spec": "",
-      "note": "",
+      "note": "內場與前排首選，成片最穩",
       "image": "assets/img/s26u.jpg",
       "lens": null
     },
@@ -34,14 +34,14 @@ window.SITE_CONTENT = {
       "id": "x500",
       "brand": "VIVO",
       "name": "Vivo X500",
-      "price": 1000,
-      "price3": 900,
+      "price": 800,
+      "price3": 700,
       "deposit": 5000,
       "capacity": 1,
       "spec": "",
       "note": "",
       "image": "assets/img/x500.jpg",
-      "lens": null
+      "lens": { "name": "蔡司 200mm 增距鏡", "price": 200, "productId": "zeiss200" }
     },
     {
       "id": "zeiss200",
@@ -52,7 +52,7 @@ window.SITE_CONTENT = {
       "deposit": 0,
       "capacity": 1,
       "spec": "依天數計",
-      "note": "",
+      "note": "可單獨租借，或搭配 X500 加購",
       "image": "assets/img/zeiss200.webp",
       "lens": null
     },
@@ -73,7 +73,7 @@ window.SITE_CONTENT = {
   "faq": [
     {
       "q": "最少要租幾天？",
-      "a": "兩天起租，Galaxy S26 Ultra 每天 700 元，第三天起每天 600 元；Vivo X500 每天 1,000 元，第三天起每天 900 元；蔡司 200mm 增距鏡每天 200 元、Dji pocket 3全能套裝每天 800 元，依天數計"
+      "a": "兩天起租，Galaxy S26 Ultra 每天 700 元，第三天起每天 600 元；Vivo X500 每天 800 元，第三天起每天 700 元；蔡司 200mm 增距鏡每天 200 元、Dji pocket 3全能套裝每天 800 元，依天數計"
     },
     {
       "q": "押金多少？什麼時候退？",
@@ -228,4 +228,24 @@ window.SITE_CONTENT.no9LensDepositRevision='v4';
   }
  }catch(e){update(window.SITE_CONTENT);}
  window.SITE_CONTENT.no9DescriptionRevision='v6';
+})();
+
+/* v7: X500 price + lens add-on, applies once to older saved settings */
+(function(){
+ var lens={name:'蔡司 200mm 增距鏡',price:200,productId:'zeiss200'};
+ function fix(d){
+  (d.models||[]).forEach(function(m){
+   if(m.id==='x500'){m.price=800;m.price3=700;m.lens=lens;if(!m.note)m.note='三樓看台、山頂座位專用';}
+   if(m.id==='s26u'&&!m.note)m.note='內場與前排首選，成片最穩';
+  });
+  d.no9PriceRevision='v7';
+ }
+ try{
+  var saved=JSON.parse(localStorage.getItem('no9_content_v1')||'null');
+  if(!saved||saved.no9PriceRevision!=='v7'){
+   fix(window.SITE_CONTENT);
+   if(saved){saved.models=window.SITE_CONTENT.models;saved.no9PriceRevision='v7';localStorage.setItem('no9_content_v1',JSON.stringify(saved));}
+  }
+ }catch(e){fix(window.SITE_CONTENT);}
+ window.SITE_CONTENT.no9PriceRevision='v7';
 })();
