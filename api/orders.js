@@ -68,8 +68,9 @@ function makeCode(now) {
 function slim(o) {
   return {
     code: o.code, created: o.created, status: o.status, name: o.name, phone: o.phone, line: o.line, email: o.email,
-    modelId: o.modelId, modelName: o.modelName, start: o.start, end: o.end, days: o.days, lens: o.lens,
-    pickup: o.pickup, rent: o.rent, deposit: o.deposit, total: o.total, due: o.due, balance: o.balance, coupon: o.coupon
+    modelId: o.modelId, modelName: o.modelName, start: o.start, end: o.end, days: o.days, lens: o.lens, battery: o.battery,
+    pickup: o.pickup, rent: o.rent, deposit: o.deposit, shipping: o.shipping, total: o.total, due: o.due, balance: o.balance,
+    coupon: o.coupon, couponOff: o.couponOff, note: o.note, updated: o.updated
   };
 }
 
@@ -139,6 +140,38 @@ module.exports = async (req, res) => {
       o.updated = new Date().toISOString();
       await writeJSON(ORDERS, orders);
       return res.status(200).json({ ok: true, order: slim(o) });
+    }
+
+    if (action === "update") {
+      const code = String(body.code || "");
+      const patch = body.patch || {};
+      const orders = await readJSON(ORDERS, []);
+      const idx = orders.findIndex((o) => o.code === code);
+      if (idx < 0) return res.status(404).json({ ok: false, message: "找不到這筆訂單" });
+      const cur = orders[idx];
+      const next = Object.assign({}, cur, patch);
+      if (!next.start || !next.end || next.start > next.end) return res.status(400).json({ ok: false, message: "日期不正確，結束日不能早於開始日" });
+      const cap = body.capacity || {};
+      const manual = await readJSON(STOCK, {});
+      const others = orders.filter((o, i) => i !== idx);
+      const reserved = reservedMap(others, next.start, next.end);
+      const capOf = Number(cap[next.modelId] || 0);
+      for (const k of dayList(next.start, next.end)) {
+        const mk = next.modelId + "|" + k;
+        const base = Object.prototype.hasOwnProperty.call(manual, mk) ? Number(manual[mk]) : capOf;
+        const used = (reserved[next.modelId] && reserved[next.modelId][k]) || 0;
+        if (base > 0 && base - used < 1) {
+          return res.status(409).json({ ok: false, message: "改成這個日期會超過庫存（" + k + " 已滿），請換日期或先去庫存頁調高台數", date: k });
+        }
+      }
+      next.days = Number(next.days) || dayList(next.start, next.end).length;
+      ["rent", "deposit", "shipping", "total", "due", "balance", "couponOff"].forEach((k) => {
+        if (next[k] !== undefined) next[k] = Math.max(0, Number(next[k]) || 0);
+      });
+      next.updated = new Date().toISOString();
+      orders[idx] = next;
+      await writeJSON(ORDERS, orders);
+      return res.status(200).json({ ok: true, order: slim(next) });
     }
 
     if (action === "remove") {
