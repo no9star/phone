@@ -278,33 +278,51 @@
     if (!quiet) msg(SERVER.ok ? "訂單已更新" : "雲端未連線，以下只有這台裝置的訂單");
   }
   const STATUSES = ["待付訂金", "已確認", "已取機", "已歸還", "已取消"];
-  function renderOrders() {
-    const box = $("#crmOrders");
-    if (!box) return;
+  let ORDER_Q = "";
+  let ORDER_F = "";
+  function allOrders() {
     const serverList = SERVER.orders || [];
     const seen = {};
     serverList.forEach((o) => { seen[o.code] = 1; });
     const localOnly = readOrders().filter((o) => !seen[o.code]).map((o) => Object.assign({ local: true }, o));
-    const rows = serverList.concat(localOnly);
+    return serverList.concat(localOnly).sort((a, b) => String(b.created || "").localeCompare(String(a.created || "")));
+  }
+  function filteredOrders() {
+    let rows = allOrders();
+    const q = ORDER_Q.trim().toLowerCase();
+    if (q) rows = rows.filter((o) => ((o.code || "") + " " + (o.name || "") + " " + (o.phone || "") + " " + (o.line || "")).toLowerCase().indexOf(q) > -1);
+    if (ORDER_F) rows = rows.filter((o) => (o.status || "待付訂金") === ORDER_F);
+    return rows;
+  }
+  function renderOrders() {
+    const box = $("#ordersBox");
+    if (!box) return;
+    const rows = filteredOrders();
+    const cnt = $("#orderCount");
+    if (cnt) cnt.textContent = "共 " + rows.length + " 筆" + (SERVER.ok ? "" : "・雲端未連線，只顯示這台裝置的訂單");
     if (!rows.length) {
-      box.innerHTML = '<p class="sub" style="margin-bottom:16px">還沒有訂單。顧客送出預約後會自動出現在這裡，按右上「重新整理訂單」可手動更新</p>';
+      box.innerHTML = '<p class="sub" style="margin-bottom:16px">' +
+        (allOrders().length ? "沒有符合條件的訂單，換個關鍵字或把狀態篩選改成「全部狀態」。" : "還沒有訂單。顧客送出預約後會自動出現在這裡，按上方「重新整理訂單」可手動更新。") + '</p>';
       return;
     }
     box.innerHTML =
-      '<table class="orders"><thead><tr><th>建立</th><th>訂單</th><th>顧客</th><th>機型 / 租期</th><th>金額</th><th>狀態</th><th></th></tr></thead><tbody>' +
+      '<div class="tw"><table class="orders"><thead><tr><th>建立</th><th>訂單</th><th>顧客</th><th>機型 / 租期</th><th>金額</th><th>狀態</th><th>操作</th></tr></thead><tbody>' +
       rows.map((o) =>
         '<tr data-code="' + esc(o.code) + '">' +
-          '<td>' + fmtTime(o.created) + '<div style="font-size:10.5px;color:#878BA8">' + (o.local ? "本機" : "雲端") + '</div></td>' +
-          '<td><span class="code">' + esc(o.code) + '</span>' + (o.coupon ? '<div class="pill">' + esc(o.coupon) + '</div>' : '') + '</td>' +
-          '<td><b>' + esc(o.name || "—") + '</b><div style="font-size:11px;color:#6F7393">' + esc(o.phone || "") + (o.line ? " · " + esc(o.line) : "") + '</div></td>' +
-          '<td>' + esc(o.modelName || "") + (o.lens ? " ＋ 增距鏡" : "") + '<div style="font-size:11px;color:#6F7393">' + esc((o.start || "") + " → " + (o.end || "")) + ' · ' + (o.days || 0) + ' 天</div></td>' +
-          '<td>' + money(o.total) + '<div style="font-size:11px;color:#6F7393">訂金 ' + money(o.due) + '</div></td>' +
-          '<td>' + (o.local
+          '<td data-label="建立">' + fmtTime(o.created) + '<div style="font-size:10.5px;color:#878BA8">' + (o.local ? "本機" : "雲端") + '</div></td>' +
+          '<td data-label="訂單"><span class="code">' + esc(o.code) + '</span>' + (o.coupon ? '<div class="pill">' + esc(o.coupon) + '</div>' : '') + '</td>' +
+          '<td data-label="顧客"><b>' + esc(o.name || "—") + '</b><div style="font-size:11px;color:#6F7393">' + esc(o.phone || "") + (o.line ? " · " + esc(o.line) : "") + '</div></td>' +
+          '<td data-label="機型 / 租期">' + esc(o.modelName || "") + (o.lens ? " ＋ 增距鏡" : "") + (o.battery ? " ＋ 電池" : "") + '<div style="font-size:11px;color:#6F7393">' + esc((o.start || "") + " → " + (o.end || "")) + ' · ' + (o.days || 0) + ' 天</div></td>' +
+          '<td data-label="金額">' + money(o.total) + '<div style="font-size:11px;color:#6F7393">訂金 ' + money(o.due) + '</div></td>' +
+          '<td data-label="狀態">' + (o.local
             ? '<span class="pill local">' + esc(o.status || "") + '（未同步）</span>'
             : '<select data-status="' + esc(o.code) + '">' + STATUSES.map((x) => '<option' + (x === o.status ? " selected" : "") + '>' + x + '</option>').join("") + '</select>') + '</td>' +
-          '<td>' + (o.local ? "" : '<button class="mini del" type="button" data-del-order="' + esc(o.code) + '">刪除</button>') + '</td>' +
+          '<td class="ops" data-label="操作">' +
+            '<button class="mini edit" type="button" data-edit-order="' + esc(o.code) + '">編輯</button>' +
+            '<button class="mini del" type="button" data-del-order="' + esc(o.code) + '">刪除</button>' +
+          '</td>' +
         '</tr>'
-      ).join("") + '</tbody></table>';
+      ).join("") + '</tbody></table></div>';
     $$("[data-status]").forEach((el) => el.addEventListener("change", async () => {
       const code = el.dataset.status;
       el.disabled = true;
@@ -319,14 +337,187 @@
         el.disabled = false;
       }
     }));
-    $$("[data-del-order]").forEach((b) => b.addEventListener("click", async () => {
-      if (!confirm("確定刪除這筆訂單？刪除後庫存會釋放")) return;
-      try {
-        await fetch(apiURL("remove"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: b.dataset.delOrder }) });
-        msg("已刪除 " + b.dataset.delOrder);
-        loadOrders(true);
-      } catch (e) { msg("刪除失敗"); }
+    $$("[data-edit-order]").forEach((b) => b.addEventListener("click", () => {
+      const row = allOrders().filter((o) => o.code === b.dataset.editOrder)[0];
+      if (row) openOrderEditor(row);
     }));
+    $$("[data-del-order]").forEach((b) => b.addEventListener("click", async () => {
+      const code = b.dataset.delOrder;
+      const row = allOrders().filter((o) => o.code === code)[0] || {};
+      if (!confirm("確定刪除 " + code + "？刪除後這筆佔用的庫存會釋放，無法復原。")) return;
+      if (row.local) {
+        localStorage.setItem("no9_orders_v1", JSON.stringify(readOrders().filter((o) => o.code !== code)));
+        renderOrders(); msg("已刪除本機訂單 " + code);
+        return;
+      }
+      try {
+        const r = await fetch(apiURL("remove"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: code }) });
+        const d = await r.json();
+        if (!d.ok) throw new Error(d.message || "刪除失敗");
+        msg("已刪除 " + code);
+        loadOrders(true);
+      } catch (e) { msg("刪除失敗：" + e.message); }
+    }));
+  }
+
+  /* ---------- 訂單編輯 ---------- */
+  function daysBetween(a, b) {
+    if (!a || !b) return 0;
+    const d1 = new Date(a + "T00:00:00"), d2 = new Date(b + "T00:00:00");
+    if (isNaN(d1) || isNaN(d2)) return 0;
+    return Math.round((d2 - d1) / 86400000) + 1;
+  }
+  function couponOffOf(code) {
+    const list = (window.SITE_CONTENT && window.SITE_CONTENT.coupons) || [];
+    const hit = list.filter((c) => String(c.code || "").toUpperCase() === String(code || "").toUpperCase())[0];
+    if (!hit) return 0;
+    return Number(String(hit.off || "").replace(/[^0-9]/g, "")) || 0;
+  }
+  function openOrderEditor(o) {
+    const models = Array.isArray(D.models) ? D.models : [];
+    const opt = (v, label, cur) => '<option value="' + esc(v) + '"' + (String(cur) === String(v) ? " selected" : "") + '>' + esc(label) + '</option>';
+    const ov = document.createElement("div");
+    ov.className = "oe-ov";
+    ov.innerHTML =
+      '<div class="oe" role="dialog" aria-modal="true">' +
+        '<h3>編輯訂單</h3>' +
+        '<div class="oe-code">' + esc(o.code) + ' · ' + (o.local ? "本機訂單（送出時沒連上雲端）" : "雲端訂單") + '</div>' +
+        '<div class="oe-body"><div class="oe-grid">' +
+          '<div class="f"><label>顧客姓名</label><input id="oeName" value="' + esc(o.name || "") + '"></div>' +
+          '<div class="f"><label>手機</label><input id="oePhone" value="' + esc(o.phone || "") + '"></div>' +
+          '<div class="f"><label>LINE ID</label><input id="oeLine" value="' + esc(o.line || "") + '"></div>' +
+          '<div class="f"><label>狀態</label><select id="oeStatus">' + STATUSES.map((x) => opt(x, x, o.status || "待付訂金")).join("") + '</select></div>' +
+          '<div class="f"><label>機型</label><select id="oeModel">' + models.map((m) => opt(m.id, m.name, o.modelId)).join("") + '</select></div>' +
+          '<div class="f"><label>天數</label><input id="oeDays" type="number" min="1" value="' + esc(o.days || 2) + '" readonly></div>' +
+          '<div class="f"><label>開始日期</label><input id="oeStart" type="date" value="' + esc(o.start || "") + '"></div>' +
+          '<div class="f"><label>結束日期</label><input id="oeEnd" type="date" value="' + esc(o.end || "") + '"></div>' +
+          '<div class="f"><label>取件方式</label><select id="oePickup">' + opt("meet", "台北捷運中山站面交", o.pickup) + opt("post", "黑貓郵寄（運費 250）", o.pickup) + '</select></div>' +
+          '<div class="f"><label>加購</label><div style="display:flex;gap:16px;padding:7px 0;font-size:12.5px">' +
+            '<label style="display:flex;gap:5px;align-items:center;margin:0"><input id="oeLens" type="checkbox" style="width:auto"' + (o.lens ? " checked" : "") + '>增距鏡</label>' +
+            '<label style="display:flex;gap:5px;align-items:center;margin:0"><input id="oeBatt" type="checkbox" style="width:auto"' + (o.battery ? " checked" : "") + '>電池</label>' +
+          '</div></div>' +
+          '<div class="f"><label>優惠券碼</label><input id="oeCoupon" value="' + esc(o.coupon || "") + '" placeholder="沒有就留空"></div>' +
+          '<div class="f"><label>折抵金額</label><input id="oeOff" type="number" min="0" value="' + esc(o.couponOff || 0) + '"></div>' +
+          '<div class="f"><label>租金</label><input id="oeRent" type="number" min="0" value="' + esc(o.rent || 0) + '"></div>' +
+          '<div class="f"><label>押金</label><input id="oeDep" type="number" min="0" value="' + esc(o.deposit || 0) + '"></div>' +
+          '<div class="f"><label>運費</label><input id="oeShip" type="number" min="0" value="' + esc(o.shipping || 0) + '"></div>' +
+          '<div class="f"><label>應付總額</label><input id="oeTotal" type="number" min="0" value="' + esc(o.total || 0) + '"></div>' +
+          '<div class="f"><label>已收訂金</label><input id="oeDue" type="number" min="0" value="' + esc(o.due || 0) + '"></div>' +
+          '<div class="f"><label>尾款</label><input id="oeBal" type="number" min="0" value="' + esc(o.balance || 0) + '" readonly></div>' +
+          '<div class="f full"><label>備註（只有你看得到）</label><input id="oeNote" value="' + esc(o.note || "") + '" placeholder="例如：已收到匯款、改期一次、要提醒帶證件"></div>' +
+        '</div><div class="oe-warn" id="oeWarn"></div></div>' +
+        '<div class="oe-acts">' +
+          '<button class="mini" type="button" id="oeCancel">取消</button>' +
+          '<button class="mini" type="button" id="oeRecalc">依日期重算金額</button>' +
+          '<button class="btn btn-sm" type="button" id="oeSave">儲存並同步</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(ov);
+    const f = (id) => ov.querySelector("#" + id);
+    const warn = (t) => { f("oeWarn").textContent = t || ""; };
+    const num = (id) => Number(f(id).value) || 0;
+    function recalc() {
+      const m = models.filter((x) => x.id === f("oeModel").value)[0];
+      const d = daysBetween(f("oeStart").value, f("oeEnd").value);
+      const base = m && d > 0 ? (d <= 2 ? m.price * d : m.price * 2 + m.price3 * (d - 2)) : 0;
+      let lensAdd = 0;
+      if (f("oeLens").checked && m && m.lens) {
+        const lp = models.filter((x) => x.id === m.lens.productId)[0] || m.lens;
+        lensAdd = (Number(lp.price) || 0) * d;
+      }
+      const batt = f("oeBatt").checked ? 50 * d : 0;
+      const rent = base + lensAdd + batt;
+      const dep = m ? Math.round(Number(m.deposit || 0)) : 0;
+      const ship = f("oePickup").value === "post" ? Number((window.SITE_CONTENT || {}).shippingFee || window.SITE_CONFIG && window.SITE_CONFIG.shippingFee || 250) : 0;
+      const off = num("oeOff");
+      const total = Math.max(0, rent + dep + ship - off);
+      const due = Math.min(Number(window.SITE_CONFIG && window.SITE_CONFIG.depositNow || 500), total);
+      f("oeDays").value = d || "";
+      f("oeRent").value = rent;
+      f("oeDep").value = dep;
+      f("oeShip").value = ship;
+      f("oeTotal").value = total;
+      f("oeDue").value = due;
+      f("oeBal").value = total - due;
+    }
+    f("oeModel").addEventListener("change", recalc);
+    f("oeStart").addEventListener("change", recalc);
+    f("oeEnd").addEventListener("change", recalc);
+    f("oePickup").addEventListener("change", recalc);
+    f("oeLens").addEventListener("change", recalc);
+    f("oeBatt").addEventListener("change", recalc);
+    f("oeCoupon").addEventListener("change", () => {
+      const off = couponOffOf(f("oeCoupon").value.trim());
+      if (off) f("oeOff").value = off;
+      recalc();
+    });
+    f("oeOff").addEventListener("input", recalc);
+    const syncBal = () => { f("oeBal").value = Math.max(0, num("oeTotal") - num("oeDue")); };
+    f("oeTotal").addEventListener("input", syncBal);
+    f("oeDue").addEventListener("input", syncBal);
+    const close = () => { ov.remove(); document.removeEventListener("keydown", onKey); };
+    const onKey = (e) => { if (e.key === "Escape") close(); };
+    document.addEventListener("keydown", onKey);
+    f("oeCancel").addEventListener("click", close);
+    ov.addEventListener("click", (e) => { if (e.target === ov) close(); });
+    f("oeRecalc").addEventListener("click", () => { recalc(); msg("金額已依日期重算"); });
+    f("oeSave").addEventListener("click", async () => {
+      const start = f("oeStart").value, end = f("oeEnd").value;
+      if (!start || !end) { warn("開始與結束日期都要填"); return; }
+      if (start > end) { warn("結束日期不能早於開始日期"); return; }
+      if (!f("oeName").value.trim()) { warn("請填顧客姓名"); return; }
+      const m = models.filter((x) => x.id === f("oeModel").value)[0];
+      const patch = {
+        name: f("oeName").value.trim(),
+        phone: f("oePhone").value.trim(),
+        line: f("oeLine").value.trim(),
+        modelId: f("oeModel").value,
+        modelName: m ? m.name : (o.modelName || ""),
+        start: start,
+        end: end,
+        days: Number(f("oeDays").value) || daysBetween(start, end),
+        pickup: f("oePickup").value,
+        lens: !!f("oeLens").checked,
+        battery: !!f("oeBatt").checked,
+        coupon: f("oeCoupon").value.trim().toUpperCase(),
+        couponOff: num("oeOff"),
+        rent: num("oeRent"),
+        deposit: num("oeDep"),
+        shipping: num("oeShip"),
+        total: num("oeTotal"),
+        due: num("oeDue"),
+        balance: num("oeBal"),
+        status: f("oeStatus").value,
+        note: f("oeNote").value.trim()
+      };
+      if (o.local) {
+        const list = readOrders().map((x) => (x.code === o.code ? Object.assign({}, x, patch, { edited: new Date().toISOString() }) : x));
+        localStorage.setItem("no9_orders_v1", JSON.stringify(list));
+        try {
+          const pend = JSON.parse(localStorage.getItem("no9_pending_orders_v1") || "[]").map((x) => (x.code === o.code ? Object.assign({}, x, patch) : x));
+          localStorage.setItem("no9_pending_orders_v1", JSON.stringify(pend));
+        } catch (e) {}
+        close(); renderOrders(); msg("已更新本機訂單 " + o.code + "（等雲端恢復會用新資料補送）");
+        return;
+      }
+      const btn = f("oeSave");
+      btn.disabled = true;
+      warn("");
+      try {
+        const capMap = {};
+        (D.models || []).forEach((m) => { capMap[m.id] = Number(m.capacity || 0); });
+        const r = await fetch(apiURL("update"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: o.code, patch: patch, capacity: capMap }) });
+        const d = await r.json();
+        if (!d.ok) { warn(d.message || "更新失敗"); btn.disabled = false; return; }
+        close();
+        msg("已更新 " + o.code + "，庫存已重新計算");
+        await loadOrders(true);
+        renderStock();
+      } catch (e) {
+        warn("連線失敗，這次沒有存到雲端。請確認網路後再按一次儲存。");
+        btn.disabled = false;
+      }
+    });
   }
 
   /* ---------- 顧客與成本 ---------- */
@@ -481,7 +672,8 @@
       D.costs.items.splice(Number(b.dataset.delCost), 1); renderCrm(); msg("已刪除，記得儲存");
     }));
     renderCrmList();
-    if (!SERVER.orders) loadOrders(true); else renderOrders();
+    renderOrders();
+    if (!SERVER.orders) loadOrders(true);
   }
   function renderCrmList() {
     if (!D.customers) D.customers = {};
@@ -553,8 +745,12 @@
   }
   const syncBtn = $("#syncOrders");
   if (syncBtn) syncBtn.addEventListener("click", () => loadOrders(false));
+  const os = $("#orderSearch");
+  if (os) os.addEventListener("input", () => { ORDER_Q = os.value; renderOrders(); });
+  const of = $("#orderFilter");
+  if (of) of.addEventListener("change", () => { ORDER_F = of.value; renderOrders(); });
   setInterval(() => {
-    const panel = document.querySelector('[data-panel="crm"]');
+    const panel = document.querySelector('[data-panel="orders"]');
     if (panel && !panel.hidden) loadOrders(true);
   }, 60000);
 })();
