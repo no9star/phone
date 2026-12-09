@@ -99,6 +99,10 @@ module.exports = async (req, res) => {
       const capacity = body.capacity || {};
       const orders = await readJSON(ORDERS, []);
       const manual = await readJSON(STOCK, {});
+      if (order.code) {
+        const dup = orders.filter((o) => o.code === order.code)[0];
+        if (dup) return res.status(200).json({ ok: true, order: slim(dup), duplicate: true });
+      }
       const reserved = reservedMap(orders, order.start, order.end);
       const days = dayList(order.start, order.end);
       const cap = Number(capacity[order.modelId] || 0);
