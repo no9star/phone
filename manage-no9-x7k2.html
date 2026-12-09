@@ -75,6 +75,52 @@
   .orders select{padding:5px 7px;border:1px solid rgba(46,49,85,.18);border-radius:5px;font:inherit;font-size:11.5px;background:#fff}
   .orders .pill{display:inline-block;font-size:10px;padding:2px 7px;border-radius:99px;background:#EFEBFA;color:#5F549F;margin-top:4px}
   .orders .pill.local{background:#FBE9E4;color:#A8576B}
+  .order-tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+  .order-tools input,.order-tools select{padding:8px 10px;border:1px solid rgba(46,49,85,.18);border-radius:6px;background:#fff;font:inherit;font-size:12.5px}
+  .order-tools input{min-width:220px;flex:1 1 220px}
+  .order-count{font-size:11.5px;color:#6F7393}
+  .orders .mini.edit{background:rgba(95,84,159,.1);border-color:rgba(95,84,159,.35);color:#4A3F8C}
+  .orders td.ops{white-space:nowrap}
+  .orders td.ops .mini{margin:0 2px 2px 0}
+  .oe-ov{position:fixed;inset:0;background:rgba(30,32,52,.42);display:flex;align-items:center;justify-content:center;padding:16px 14px;z-index:120;overflow:auto}
+  .oe{background:#FBFAF8;border-radius:14px;width:100%;max-width:640px;padding:22px 22px 16px;box-shadow:0 24px 60px rgba(20,22,40,.28);display:flex;flex-direction:column;max-height:calc(100vh - 32px)}
+  .oe-body{overflow:auto;padding-right:4px;margin:0 -4px}
+  .oe h3{font-family:var(--serif);font-size:19px;margin:0 0 4px}
+  .oe .oe-code{font-family:var(--mono);font-size:11.5px;color:#6F7393;margin-bottom:14px}
+  .oe-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}
+  .oe-grid .f{margin:0}
+  .oe-grid .f.full{grid-column:1/-1}
+  .oe-grid label{font-size:10.5px;letter-spacing:.06em;color:#6C7090;display:block;margin-bottom:4px}
+  .oe-grid input,.oe-grid select{width:100%;padding:8px 9px;border:1px solid rgba(46,49,85,.2);border-radius:6px;background:#fff;font:inherit;font-size:12.5px}
+  .oe-sum{margin:14px 0 0;padding:12px 14px;border-radius:10px;background:rgba(240,236,250,.75);font-size:12.5px}
+  .oe-sum div{display:flex;justify-content:space-between;padding:3px 0}
+  .oe-sum b{font-weight:600}
+  .oe-warn{color:#A8576B;font-size:11.5px;margin-top:8px;min-height:16px}
+  .oe-acts{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;padding-top:12px;border-top:1px solid rgba(43,47,76,.1);flex-wrap:wrap;flex:0 0 auto}
+  .tw{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:2px 0 18px}
+  #ordersBox{padding-bottom:96px}
+  .oe-ov{padding-bottom:96px}
+  .tw table.orders{margin:0}
+  @media(max-width:760px){
+    .tw table.orders{min-width:700px}
+    .tw{overflow-x:visible}
+    .oe-ov{padding:12px 8px}
+    .oe{padding:16px 14px 14px;border-radius:12px}
+    .oe-acts{justify-content:stretch}
+    .oe-acts .btn,.oe-acts .mini{flex:1 1 auto}
+  }
+  @media(max-width:620px){
+    .tw table.orders{min-width:0}
+    .orders thead{display:none}
+    .orders,.orders tbody,.orders tr,.orders td{display:block;width:auto}
+    .orders tr{border:1px solid rgba(43,47,76,.12);border-radius:10px;padding:10px 12px;margin:0 0 10px;background:rgba(255,255,255,.8)}
+    .orders td{border:0;padding:3px 0;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;text-align:right}
+    .orders td::before{content:attr(data-label);font-size:10.5px;letter-spacing:.06em;color:#6C7090;flex:0 0 62px;text-align:left;padding-top:2px}
+    .orders td.ops{justify-content:flex-end;gap:8px;padding-top:10px;margin-top:4px;border-top:1px dashed rgba(43,47,76,.12)}
+    .orders td.ops::before{display:none}
+    .orders td.ops .mini{padding:7px 14px;margin:0}
+  }
+  @media(max-width:560px){.oe-grid{grid-template-columns:1fr}}
   .units{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:8px 0 6px}
   .unit{background:rgba(255,255,255,.8);border:1px solid rgba(255,255,255,.95);border-radius:10px;padding:14px 16px}
   .unit.shared{background:rgba(246,243,252,.9)}
@@ -132,6 +178,7 @@
     <button data-tab="faq">常見問題</button>
     <button data-tab="coupons">優惠券</button>
     <button data-tab="views">演唱會視角</button>
+    <button data-tab="orders">訂單管理</button>
     <button data-tab="crm">顧客與成本</button>
   </div>
 
@@ -203,15 +250,28 @@
     <button class="add" id="addView" type="button">＋ 新增視角</button>
   </section>
 
-  <section class="card" data-panel="crm" hidden>
-    <h2>顧客與成本</h2>
-    <p class="sub">訂單會自動從網站同步到這裡，庫存也會跟著保留；成本設定用來計算回本進度</p>
+  <section class="card" data-panel="orders" hidden>
+    <h2>訂單管理</h2>
+    <p class="sub">顧客一送出預約就會出現在這裡。點每筆右邊的「編輯」就能改姓名、電話、機型、日期、金額和狀態，改完立刻同步，庫存也會跟著重算。</p>
     <div class="syncbar">
       <div class="f"><label>同步金鑰</label><input id="syncKey" placeholder="0909"></div>
       <button class="mini" type="button" id="syncOrders">重新整理訂單</button>
       <span class="syncstate" id="syncState">尚未連線</span>
     </div>
-    <div id="crmOrders"></div>
+    <div class="order-tools">
+      <input id="orderSearch" type="search" placeholder="搜尋姓名／電話／訂單碼">
+      <select id="orderFilter">
+        <option value="">全部狀態</option>
+        <option>待付訂金</option><option>已確認</option><option>已取機</option><option>已歸還</option><option>已取消</option>
+      </select>
+      <span class="order-count" id="orderCount"></span>
+    </div>
+    <div id="ordersBox"></div>
+  </section>
+
+  <section class="card" data-panel="crm" hidden>
+    <h2>顧客與成本</h2>
+    <p class="sub">這裡只放成本與顧客名單；要改訂單請到「訂單管理」</p>
     <div id="crmDash"></div>
     <div id="crmCost"></div>
     <h3 style="font-size:15px;margin:26px 0 4px">顧客名單</h3>
@@ -236,7 +296,7 @@
   </div>
 </div>
 
-<script src="assets/js/content.js?v=10"></script>
-<script src="assets/js/admin.js"></script>
+<script src="assets/js/content.js?v=11"></script>
+<script src="assets/js/admin.js?v=11"></script>
 </body>
 </html>
