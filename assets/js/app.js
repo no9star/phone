@@ -236,6 +236,52 @@
       .catch(() => false);
   }
 
+  /* 送出失敗時先暫存在這台裝置，下次開頁面自動補送（顧客不會看到任何錯誤文字） */
+  const PENDING = "no9_pending_orders_v1";
+  function pendingList() { try { return JSON.parse(localStorage.getItem(PENDING) || "[]"); } catch (e) { return []; } }
+  function pendingSave(list) { try { localStorage.setItem(PENDING, JSON.stringify(list.slice(0, 40))); } catch (e) {} }
+  function pendingAdd(order) {
+    const list = pendingList().filter((o) => o.code !== order.code);
+    list.unshift(order);
+    pendingSave(list);
+  }
+  function pendingDrop(code) {
+    pendingSave(pendingList().filter((o) => o.code !== code));
+  }
+  function localMarkSynced(rec) {
+    try {
+      const list = DB.orders();
+      const i = list.findIndex((o) => o.code === rec.code);
+      if (i > -1) {
+        delete list[i].offline;
+        list[i].status = list[i].status || rec.status || "待付訂金";
+        list[i].synced = true;
+        localStorage.setItem(DB.key, JSON.stringify(list));
+      }
+    } catch (e) {}
+  }
+  async function flushPending() {
+    const list = pendingList();
+    if (!list.length) return 0;
+    let done = 0;
+    const left = [];
+    for (const o of list) {
+      try {
+        const res = await fetch(API + "?action=create", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ order: o, capacity: capacityMap() })
+        });
+        const d = await res.json();
+        if (d && d.ok) { done++; localMarkSynced(o); }
+        else if (res.status === 409 || res.status === 400) { /* 檔期已滿或資料不完整，不再重送 */ }
+        else left.push(o);
+      } catch (e) { left.push(o); }
+    }
+    pendingSave(left);
+    return done;
+  }
+
   const wizard = $("#booking");
   if (!wizard) return;
 
@@ -671,6 +717,7 @@
     } catch (e) {
       order.offline = true;
     }
+    if (order.offline) pendingAdd(order);
     DB.save(order);
     DB.addMember(state.phone);
     if (CFG.orderWebhook) {
@@ -706,9 +753,7 @@
           '<li><span class="n">02</span><span>把匯款截圖與訂單碼傳到官方 LINE，小編會回覆「已保留」。</span></li>' +
           '<li><span class="n">03</span><span>小編確認後會與你約定取機時間（取件方式：' + pickupLabel(order.pickup) + '）；取機當日結清尾款 <b>' + NT(order.balance) + '</b>。</span></li>' +
         '</ol>' +
-        (order.offline
-          ? '<p class="small" style="margin-top:16px;color:#A8576B">目前沒連上雲端，這筆先存在這台裝置。請把訂單碼與匯款截圖傳到官方 LINE，小編會幫你登記</p>'
-          : '<p class="small muted" style="margin-top:16px">訂單已同步，後台與其他裝置都看得到這筆預約</p>') +
+        '<p class="small muted" style="margin-top:16px">小編收到後會在 LINE 與你確認這筆預約，記得把匯款截圖傳給我們。</p>' +
       '</div>';
     panel.querySelector(".panel-foot").style.display = "none";
     panel.querySelectorAll(".bank-copy").forEach((b) => {
@@ -725,6 +770,7 @@
   /* ---------------- init ---------------- */
   renderCal();
   renderTicket();
+  flushPending();
   refreshRemoteStock().then((ok) => {
     if (!ok) return;
     renderCal();

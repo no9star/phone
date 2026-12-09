@@ -117,7 +117,7 @@ window.SITE_CONTENT = {
       "code": "FOLLOW100",
       "title": "追蹤 IG 或加 LINE 好友折 100",
       "off": "NT$100",
-      "desc": "追蹤玖號追星日常的 IG以及加入 LINE 好友，租金現折 100 元",
+      "desc": "追蹤玖號追星日常的 IG，或加入 LINE 好友，租金現折 100 元",
       "rule": "每人限用一次 · 每筆訂單折抵一次 · 需出示追蹤畫面或好友身分"
     }
   ],
@@ -165,4 +165,20 @@ window.SITE_CONTENT = {
   "no9CouponRevision": "v8"
 };
 
-(function(){try{var s=JSON.parse(localStorage.getItem('no9_content_v1')||'null');if(s)window.SITE_CONTENT=Object.assign({},window.SITE_CONTENT,s);}catch(e){}})();
+(function(){
+ try{
+  var s=JSON.parse(localStorage.getItem('no9_content_v1')||'null');
+  if(s) window.SITE_CONTENT=Object.assign({},window.SITE_CONTENT,s);
+  /* v8：優惠券只留「追蹤 IG 或加 LINE 好友折 100」一張，舊設定自動換掉 */
+  var one=[{code:"FOLLOW100",title:"追蹤 IG 或加 LINE 好友折 100",off:"NT$100",desc:"追蹤玖號追星日常的 IG，或加入 LINE 好友，租金現折 100 元",rule:"每人限用一次 · 每筆訂單折抵一次 · 需出示追蹤畫面或好友身分"}];
+  if(!Array.isArray(window.SITE_CONTENT.coupons) || !window.SITE_CONTENT.coupons.length){
+    window.SITE_CONTENT.coupons=one;
+  }
+  if(s && s.no9CouponRevision!=='v8'){
+    window.SITE_CONTENT.coupons=one;
+    s.coupons=one; s.no9CouponRevision='v8';
+    localStorage.setItem('no9_content_v1',JSON.stringify(s));
+  }
+  window.SITE_CONTENT.no9CouponRevision='v8';
+ }catch(e){}
+})();
