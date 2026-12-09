@@ -64,6 +64,38 @@
   table.crm th{text-align:left;font-size:10.5px;letter-spacing:.06em;color:#6C7090;font-weight:500;padding:7px 8px;border-bottom:1px solid rgba(43,47,76,.12)}
   table.crm td{padding:8px;border-bottom:1px solid rgba(43,47,76,.07);vertical-align:top}
   table.crm tr:hover td{background:rgba(255,255,255,.5)}
+  .syncbar{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;margin:4px 0 14px}
+  .syncbar .f{margin:0;max-width:160px}
+  .syncstate{font-size:11.5px;color:#6F7393;padding-bottom:6px}
+  .syncstate.bad{color:#A8576B}
+  .orders{width:100%;border-collapse:collapse;font-size:12px;margin:2px 0 18px}
+  .orders th{text-align:left;font-size:10.5px;letter-spacing:.06em;color:#6C7090;font-weight:500;padding:7px 6px;border-bottom:1px solid rgba(43,47,76,.14)}
+  .orders td{padding:8px 6px;border-bottom:1px solid rgba(43,47,76,.07);vertical-align:top}
+  .orders .code{font-family:var(--mono);font-size:11px}
+  .orders select{padding:5px 7px;border:1px solid rgba(46,49,85,.18);border-radius:5px;font:inherit;font-size:11.5px;background:#fff}
+  .orders .pill{display:inline-block;font-size:10px;padding:2px 7px;border-radius:99px;background:#EFEBFA;color:#5F549F;margin-top:4px}
+  .orders .pill.local{background:#FBE9E4;color:#A8576B}
+  .units{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:8px 0 6px}
+  .unit{background:rgba(255,255,255,.8);border:1px solid rgba(255,255,255,.95);border-radius:10px;padding:14px 16px}
+  .unit.shared{background:rgba(246,243,252,.9)}
+  .unit-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}
+  .unit-head b{font-size:13px}
+  .unit-head span{font-family:var(--mono);font-size:10px;letter-spacing:.12em;color:#7A80A0}
+  .unit-head span.ok{color:#3F6450}
+  .unit-ledger{margin:6px 0 0;font-size:12px}
+  .unit-ledger div{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px dashed rgba(43,47,76,.09)}
+  .unit-ledger div:last-child{border-bottom:0}
+  .unit-ledger dt{color:#787C9C;white-space:nowrap}
+  .unit-ledger dd{margin:0;font-weight:500;text-align:right;color:#2E3155}
+  .unit-note{font-size:10.5px;color:#878BA8;margin-top:8px;line-height:1.7}
+  table.ledger{width:100%;border-collapse:collapse;font-size:12px;margin:6px 0 10px}
+  table.ledger th{text-align:left;font-size:10.5px;letter-spacing:.06em;color:#6C7090;font-weight:500;padding:6px;border-bottom:1px solid rgba(43,47,76,.12)}
+  table.ledger td{padding:5px 6px;border-bottom:1px solid rgba(43,47,76,.06);vertical-align:middle}
+  table.ledger td:last-child,table.ledger th:last-child{width:64px;white-space:nowrap}
+  table.ledger .mini{white-space:nowrap;padding:5px 8px}
+  table.ledger input,table.ledger select{width:100%;padding:6px 8px;border:1px solid rgba(46,49,85,.18);border-radius:5px;background:#fff;font:inherit;font-size:12px}
+  table.ledger tfoot td{padding:9px 6px;font-size:12px;color:#4F5378;border-top:1px solid rgba(43,47,76,.16)}
+  @media(max-width:720px){table.ledger th:nth-child(2),table.ledger td:nth-child(2){display:none}}
   @media(max-width:860px){.kpis{grid-template-columns:1fr 1fr}table.crm th:nth-child(4),table.crm td:nth-child(4){display:none}}
 </style>
 </head>
@@ -173,7 +205,13 @@
 
   <section class="card" data-panel="crm" hidden>
     <h2>顧客與成本</h2>
-    <p class="sub">顧客名單來自這台裝置的預約紀錄；成本設定用來計算回本進度</p>
+    <p class="sub">訂單會自動從網站同步到這裡，庫存也會跟著保留；成本設定用來計算回本進度</p>
+    <div class="syncbar">
+      <div class="f"><label>同步金鑰</label><input id="syncKey" placeholder="0909"></div>
+      <button class="mini" type="button" id="syncOrders">重新整理訂單</button>
+      <span class="syncstate" id="syncState">尚未連線</span>
+    </div>
+    <div id="crmOrders"></div>
     <div id="crmDash"></div>
     <div id="crmCost"></div>
     <h3 style="font-size:15px;margin:26px 0 4px">顧客名單</h3>
