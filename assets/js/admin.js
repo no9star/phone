@@ -256,6 +256,35 @@
     const p = (n) => String(n).padStart(2, "0");
     return (d.getMonth() + 1) + "/" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
   }
+  let FLUSHING = false;
+  async function flushPendingAdmin() {
+    if (FLUSHING || !SERVER.ok) return;
+    let list = [];
+    try { list = JSON.parse(localStorage.getItem("no9_pending_orders_v1") || "[]"); } catch (e) { return; }
+    if (!list.length) return;
+    FLUSHING = true;
+    const capMap = {};
+    (D.models || []).forEach((m) => { capMap[m.id] = Number(m.capacity || 0); });
+    const left = [];
+    let okCount = 0;
+    for (const o of list) {
+      try {
+        const r = await fetch(apiURL("create"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ order: o, capacity: capMap }) });
+        const d = await r.json();
+        if (d && d.ok) {
+          okCount++;
+          const local = readOrders().filter((x) => x.code === (d.order && d.order.code));
+          if (local.length && d.order.code !== o.code) {
+            localStorage.setItem("no9_orders_v1", JSON.stringify(readOrders().map((x) => (x.code === o.code ? Object.assign({}, x, { code: d.order.code }) : x))));
+          }
+        } else if (r.status === 409 || r.status === 400) { /* 滿了或資料不全，放棄 */ }
+        else left.push(o);
+      } catch (e) { left.push(o); }
+    }
+    localStorage.setItem("no9_pending_orders_v1", JSON.stringify(left));
+    FLUSHING = false;
+    if (okCount) { msg("已補送 " + okCount + " 筆先前沒送出的訂單"); }
+  }
   async function loadOrders(quiet) {
     const st = $("#syncState");
     if (!SERVER.orders) st.textContent = "讀取中…";
@@ -275,6 +304,7 @@
     st.textContent = SERVER.msg;
     st.className = "syncstate" + (SERVER.ok ? "" : " bad");
     renderOrders();
+    if (SERVER.ok) flushPendingAdmin();
     if (!quiet) msg(SERVER.ok ? "訂單已更新" : "雲端未連線，以下只有這台裝置的訂單");
   }
   const STATUSES = ["待付訂金", "已確認", "已取機", "已歸還", "已取消"];
@@ -373,15 +403,36 @@
     if (!hit) return 0;
     return Number(String(hit.off || "").replace(/[^0-9]/g, "")) || 0;
   }
-  function openOrderEditor(o) {
+  function todayISO(offset) {
+    const d = new Date();
+    if (offset) d.setDate(d.getDate() + offset);
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  function resetFilters() {
+    ORDER_Q = ""; ORDER_F = "";
+    const q = $("#orderSearch"); if (q) q.value = "";
+    const f2 = $("#orderFilter"); if (f2) f2.value = "";
+  }
+  function newOrderDraft() {
+    const m = (D.models || [])[0] || {};
+    return {
+      status: "待付訂金", name: "", phone: "", line: "", email: "",
+      modelId: m.id || "", modelName: m.name || "",
+      start: todayISO(0), end: todayISO(1), days: 2,
+      lens: false, battery: false, pickup: "meet",
+      rent: 0, deposit: 0, shipping: 0, total: 0, due: 0, balance: 0,
+      coupon: "", couponOff: 0, note: ""
+    };
+  }
+  function openOrderEditor(o, isNew) {
     const models = Array.isArray(D.models) ? D.models : [];
     const opt = (v, label, cur) => '<option value="' + esc(v) + '"' + (String(cur) === String(v) ? " selected" : "") + '>' + esc(label) + '</option>';
     const ov = document.createElement("div");
     ov.className = "oe-ov";
     ov.innerHTML =
       '<div class="oe" role="dialog" aria-modal="true">' +
-        '<h3>編輯訂單</h3>' +
-        '<div class="oe-code">' + esc(o.code) + ' · ' + (o.local ? "本機訂單（送出時沒連上雲端）" : "雲端訂單") + '</div>' +
+        '<h3>' + (isNew ? "新增訂單" : "編輯訂單") + '</h3>' +
+        '<div class="oe-code">' + (isNew ? "手動建立 · 儲存後自動產生訂單碼" : esc(o.code) + ' · ' + (o.local ? "本機訂單（送出時沒連上雲端）" : "雲端訂單")) + '</div>' +
         '<div class="oe-body"><div class="oe-grid">' +
           '<div class="f"><label>顧客姓名</label><input id="oeName" value="' + esc(o.name || "") + '"></div>' +
           '<div class="f"><label>手機</label><input id="oePhone" value="' + esc(o.phone || "") + '"></div>' +
@@ -409,7 +460,7 @@
         '<div class="oe-acts">' +
           '<button class="mini" type="button" id="oeCancel">取消</button>' +
           '<button class="mini" type="button" id="oeRecalc">依日期重算金額</button>' +
-          '<button class="btn btn-sm" type="button" id="oeSave">儲存並同步</button>' +
+          '<button class="btn btn-sm" type="button" id="oeSave">' + (isNew ? "建立訂單" : "儲存並同步") + '</button>' +
         '</div>' +
       '</div>';
     document.body.appendChild(ov);
@@ -418,6 +469,10 @@
     const num = (id) => Number(f(id).value) || 0;
     function recalc() {
       const m = models.filter((x) => x.id === f("oeModel").value)[0];
+      const hasLens = !!(m && m.lens);
+      f("oeLens").disabled = !hasLens;
+      if (!hasLens) f("oeLens").checked = false;
+      f("oeLens").parentNode.style.opacity = hasLens ? "1" : ".45";
       const d = daysBetween(f("oeStart").value, f("oeEnd").value);
       const base = m && d > 0 ? (d <= 2 ? m.price * d : m.price * 2 + m.price3 * (d - 2)) : 0;
       let lensAdd = 0;
@@ -440,6 +495,7 @@
       f("oeDue").value = due;
       f("oeBal").value = total - due;
     }
+    recalc();
     f("oeModel").addEventListener("change", recalc);
     f("oeStart").addEventListener("change", recalc);
     f("oeEnd").addEventListener("change", recalc);
@@ -490,6 +546,58 @@
         status: f("oeStatus").value,
         note: f("oeNote").value.trim()
       };
+      if (isNew) {
+        const d = new Date();
+        const ymd = String(d.getFullYear()).slice(2) + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0");
+        const rec = Object.assign({}, patch, {
+          code: "NR" + ymd + "-" + Math.random().toString(36).slice(2, 6).toUpperCase(),
+          created: new Date().toISOString(),
+          source: "manual"
+        });
+        const btnN = f("oeSave");
+        btnN.disabled = true;
+        warn("");
+        const saveLocal = (why) => {
+          const list = readOrders();
+          list.unshift(rec);
+          localStorage.setItem("no9_orders_v1", JSON.stringify(list.slice(0, 80)));
+          try {
+            const pend = JSON.parse(localStorage.getItem("no9_pending_orders_v1") || "[]");
+            pend.unshift(rec);
+            localStorage.setItem("no9_pending_orders_v1", JSON.stringify(pend.slice(0, 40)));
+          } catch (e) {}
+          close();
+          resetFilters();
+          renderOrders();
+          msg(why || ("已建立 " + rec.code + "，先存在這台裝置，雲端接上後會自動補送"));
+        };
+        if (!SERVER.ok) { saveLocal(); return; }
+        try {
+          const capMap = {};
+          (D.models || []).forEach((m) => { capMap[m.id] = Number(m.capacity || 0); });
+          const r = await fetch(apiURL("create"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ order: rec, capacity: capMap }) });
+          const res = await r.json();
+          if (res && res.ok && res.order) {
+            close();
+            resetFilters();
+            msg("已建立訂單 " + res.order.code + "，庫存已同步扣掉");
+            await loadOrders(true);
+            renderStock();
+          } else if (r.status === 409) {
+            warn(res.message || "這個檔期已滿，請換日期或改機型");
+            btnN.disabled = false;
+          } else if (res && res.reason === "NO_STORE") {
+            saveLocal();
+          } else {
+            warn((res && res.message) || "建立失敗，請再試一次");
+            btnN.disabled = false;
+          }
+        } catch (e) {
+          saveLocal("連線失敗，先存在這台裝置，之後會自動補送");
+        }
+        return;
+      }
+
       if (o.local) {
         const list = readOrders().map((x) => (x.code === o.code ? Object.assign({}, x, patch, { edited: new Date().toISOString() }) : x));
         localStorage.setItem("no9_orders_v1", JSON.stringify(list));
@@ -745,6 +853,8 @@
   }
   const syncBtn = $("#syncOrders");
   if (syncBtn) syncBtn.addEventListener("click", () => loadOrders(false));
+  const newBtn = $("#newOrder");
+  if (newBtn) newBtn.addEventListener("click", () => openOrderEditor(newOrderDraft(), true));
   const os = $("#orderSearch");
   if (os) os.addEventListener("input", () => { ORDER_Q = os.value; renderOrders(); });
   const of = $("#orderFilter");
