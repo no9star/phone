@@ -123,24 +123,45 @@
 
   /* ---------- stock ---------- */
   const sel = $("#stockModel");
+  function stockMap() { return (SERVER.ok && SERVER.manual) ? SERVER.manual : (D.stock || {}); }
   function renderStock() {
+    if (!sel) return;
     sel.innerHTML = D.models.map((m) => '<option value="' + m.id + '">' + m.name + '</option>').join("");
-    const entries = Object.keys(D.stock).sort();
+    const map = stockMap();
+    const entries = Object.keys(map).sort();
     $("#stockList").innerHTML = entries.length
-      ? "手動設定：<br>" + entries.map((k) => '<code>' + k + '</code> = ' + D.stock[k] + ' 台 <button class="mini del" type="button" data-del-stock="' + k + '">清除</button>').join("<br>")
-      : "目前沒有手動設定，全部依「庫存 − 預約」自動計算。";
-    $$("[data-del-stock]").forEach((b) => b.addEventListener("click", () => { delete D.stock[b.dataset.delStock]; renderStock(); msg("已清除，記得儲存"); }));
+      ? "手動設定：<br>" + entries.map((k) => '<code>' + k + '</code> = ' + map[k] + ' 台 <button class="mini del" type="button" data-del-stock="' + k + '">清除</button>').join("<br>")
+      : "目前沒有手動設定，全部依「庫存台數 − 已預約」自動計算";
+    $$("[data-del-stock]").forEach((b) => b.addEventListener("click", async () => {
+      const key = b.dataset.delStock;
+      if (SERVER.ok) {
+        try {
+          const r = await fetch(apiURL("stockClear"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ keyName: key }) });
+          const d = await r.json();
+          if (d.ok) { SERVER.manual = d.manual; msg("已清除 " + key); renderStock(); return; }
+        } catch (e) {}
+      }
+      delete D.stock[key]; renderStock(); msg("已清除，記得儲存");
+    }));
   }
-  $("#applyStock").addEventListener("click", () => {
+  $("#applyStock").addEventListener("click", async () => {
     const id = sel.value; const qty = Number($("#stockQty").value);
     const from = $("#stockFrom").value; const to = $("#stockTo").value || from;
     if (!id || !from) { msg("請選機型與開始日期"); return; }
-    const d = new Date(from + "T00:00:00"); const end = new Date(to + "T00:00:00");
+    if (SERVER.ok) {
+      try {
+        const r = await fetch(apiURL("stockSet"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: id, qty: qty, from: from, to: to }) });
+        const d = await r.json();
+        if (d.ok) { SERVER.manual = d.manual; renderStock(); msg("已同步到雲端：" + from + " ~ " + to + " 設為 " + qty + " 台"); return; }
+        msg(d.message || "同步失敗");
+      } catch (e) { msg("同步失敗，先存本機"); }
+    }
+    const d0 = new Date(from + "T00:00:00"); const end = new Date(to + "T00:00:00");
     let n = 0;
-    while (d <= end && n < 120) {
-      const key = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    while (d0 <= end && n < 120) {
+      const key = d0.getFullYear() + "-" + String(d0.getMonth() + 1).padStart(2, "0") + "-" + String(d0.getDate()).padStart(2, "0");
       D.stock[id + "|" + key] = qty;
-      d.setDate(d.getDate() + 1); n++;
+      d0.setDate(d0.getDate() + 1); n++;
     }
     renderStock(); msg("已設定 " + n + " 天，記得儲存");
   });
@@ -221,6 +242,92 @@
     D.views.push({ id: "v" + Date.now().toString(36), venue: "", seat: "", model: "", title: "新的視角", desc: "", video: "", poster: "" });
     renderViewsEdit(); msg("已新增，記得儲存");
   });
+
+  /* ---------- 雲端訂單（自動同步） ---------- */
+  let SYNC_KEY = localStorage.getItem("no9_sync_key") || "0909";
+  const SERVER = { ok: false, orders: null, manual: null, msg: "尚未連線" };
+  function apiURL(action, extra) {
+    return "/api/orders?action=" + action + "&key=" + encodeURIComponent(SYNC_KEY) + (extra || "");
+  }
+  function fmtTime(iso) {
+    if (!iso) return "—";
+    const d = new Date(iso);
+    if (isNaN(d)) return iso;
+    const p = (n) => String(n).padStart(2, "0");
+    return (d.getMonth() + 1) + "/" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+  }
+  async function loadOrders(quiet) {
+    const st = $("#syncState");
+    if (!SERVER.orders) st.textContent = "讀取中…";
+    try {
+      const r = await fetch(apiURL("list"), { cache: "no-store" });
+      const d = await r.json();
+      if (d && d.ok) {
+        SERVER.ok = true; SERVER.orders = d.orders || [];
+        SERVER.msg = "已連線 · " + SERVER.orders.length + " 筆";
+      } else {
+        SERVER.ok = false;
+        SERVER.msg = (d && d.reason === "NO_STORE") ? "未設定雲端資料庫" : ((d && d.message) || "連線失敗");
+      }
+    } catch (e) {
+      SERVER.ok = false; SERVER.msg = "連線失敗，先看本機資料";
+    }
+    st.textContent = SERVER.msg;
+    st.className = "syncstate" + (SERVER.ok ? "" : " bad");
+    renderOrders();
+    if (!quiet) msg(SERVER.ok ? "訂單已更新" : "雲端未連線，以下只有這台裝置的訂單");
+  }
+  const STATUSES = ["待付訂金", "已確認", "已取機", "已歸還", "已取消"];
+  function renderOrders() {
+    const box = $("#crmOrders");
+    if (!box) return;
+    const serverList = SERVER.orders || [];
+    const seen = {};
+    serverList.forEach((o) => { seen[o.code] = 1; });
+    const localOnly = readOrders().filter((o) => !seen[o.code]).map((o) => Object.assign({ local: true }, o));
+    const rows = serverList.concat(localOnly);
+    if (!rows.length) {
+      box.innerHTML = '<p class="sub" style="margin-bottom:16px">還沒有訂單。顧客送出預約後會自動出現在這裡，按右上「重新整理訂單」可手動更新</p>';
+      return;
+    }
+    box.innerHTML =
+      '<table class="orders"><thead><tr><th>建立</th><th>訂單</th><th>顧客</th><th>機型 / 租期</th><th>金額</th><th>狀態</th><th></th></tr></thead><tbody>' +
+      rows.map((o) =>
+        '<tr data-code="' + esc(o.code) + '">' +
+          '<td>' + fmtTime(o.created) + '<div style="font-size:10.5px;color:#878BA8">' + (o.local ? "本機" : "雲端") + '</div></td>' +
+          '<td><span class="code">' + esc(o.code) + '</span>' + (o.coupon ? '<div class="pill">' + esc(o.coupon) + '</div>' : '') + '</td>' +
+          '<td><b>' + esc(o.name || "—") + '</b><div style="font-size:11px;color:#6F7393">' + esc(o.phone || "") + (o.line ? " · " + esc(o.line) : "") + '</div></td>' +
+          '<td>' + esc(o.modelName || "") + (o.lens ? " ＋ 增距鏡" : "") + '<div style="font-size:11px;color:#6F7393">' + esc((o.start || "") + " → " + (o.end || "")) + ' · ' + (o.days || 0) + ' 天</div></td>' +
+          '<td>' + money(o.total) + '<div style="font-size:11px;color:#6F7393">訂金 ' + money(o.due) + '</div></td>' +
+          '<td>' + (o.local
+            ? '<span class="pill local">' + esc(o.status || "") + '（未同步）</span>'
+            : '<select data-status="' + esc(o.code) + '">' + STATUSES.map((x) => '<option' + (x === o.status ? " selected" : "") + '>' + x + '</option>').join("") + '</select>') + '</td>' +
+          '<td>' + (o.local ? "" : '<button class="mini del" type="button" data-del-order="' + esc(o.code) + '">刪除</button>') + '</td>' +
+        '</tr>'
+      ).join("") + '</tbody></table>';
+    $$("[data-status]").forEach((el) => el.addEventListener("change", async () => {
+      const code = el.dataset.status;
+      el.disabled = true;
+      try {
+        const r = await fetch(apiURL("status"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: code, status: el.value }) });
+        const d = await r.json();
+        if (!d.ok) throw new Error(d.message || "更新失敗");
+        msg("已更新 " + code + " 為「" + el.value + "」，取消會自動釋放庫存");
+        loadOrders(true);
+      } catch (e) {
+        msg("更新失敗：" + e.message);
+        el.disabled = false;
+      }
+    }));
+    $$("[data-del-order]").forEach((b) => b.addEventListener("click", async () => {
+      if (!confirm("確定刪除這筆訂單？刪除後庫存會釋放")) return;
+      try {
+        await fetch(apiURL("remove"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: b.dataset.delOrder }) });
+        msg("已刪除 " + b.dataset.delOrder);
+        loadOrders(true);
+      } catch (e) { msg("刪除失敗"); }
+    }));
+  }
 
   /* ---------- 顧客與成本 ---------- */
   function money(n) { return "NT$" + Math.round(n).toLocaleString("en-US"); }
@@ -374,6 +481,7 @@
       D.costs.items.splice(Number(b.dataset.delCost), 1); renderCrm(); msg("已刪除，記得儲存");
     }));
     renderCrmList();
+    if (!SERVER.orders) loadOrders(true); else renderOrders();
   }
   function renderCrmList() {
     if (!D.customers) D.customers = {};
@@ -432,4 +540,21 @@
   });
 
   renderModels(); renderStock(); renderFaq(); renderCoupons(); renderViewsEdit(); renderCrm();
+
+  /* ---------- 同步控制 ---------- */
+  const keyInput = $("#syncKey");
+  if (keyInput) {
+    keyInput.value = SYNC_KEY;
+    keyInput.addEventListener("change", () => {
+      SYNC_KEY = keyInput.value.trim() || "0909";
+      localStorage.setItem("no9_sync_key", SYNC_KEY);
+      loadOrders(true);
+    });
+  }
+  const syncBtn = $("#syncOrders");
+  if (syncBtn) syncBtn.addEventListener("click", () => loadOrders(false));
+  setInterval(() => {
+    const panel = document.querySelector('[data-panel="crm"]');
+    if (panel && !panel.hidden) loadOrders(true);
+  }, 60000);
 })();

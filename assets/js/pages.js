@@ -80,7 +80,20 @@
         const p = normalizePhone(q);
         if (p.length >= 8) found = all.filter((o) => normalizePhone(o.phone) === p);
       }
-      render(found);
+      const phone = normalizePhone(q);
+      fetch("/api/orders?action=find&code=" + encodeURIComponent(code) + "&phone=" + encodeURIComponent(phone.length >= 8 ? phone : ""), { cache: "no-store" })
+        .then((r) => r.json())
+        .then((d) => {
+          if (!d || !d.ok || !d.orders || !d.orders.length) { render(found); return; }
+          const seen = {};
+          const merged = d.orders.concat(found).filter((o) => {
+            if (seen[o.code]) return false;
+            seen[o.code] = 1;
+            return true;
+          });
+          render(merged);
+        })
+        .catch(() => render(found));
     });
   }
 

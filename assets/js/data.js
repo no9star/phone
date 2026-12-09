@@ -42,8 +42,17 @@ function bookedOn(modelId, key) {
 function stockOf(modelId, key) {
   const model = MODELS.find((m) => m.id === modelId);
   if (!model) return 0;
-  const manual = C.stock || {};
   const k = modelId + "|" + key;
+  const R = window.NO9_REMOTE;
+  /* 雲端優先：手動調整 > 雲端已被預約的數量 > 本機紀錄 */
+  if (R) {
+    if (R.manual && Object.prototype.hasOwnProperty.call(R.manual, k)) return Math.max(0, Number(R.manual[k]) || 0);
+    if (R.reserved) {
+      const used = (R.reserved[modelId] && R.reserved[modelId][key]) || 0;
+      return Math.max(0, Number(model.capacity || 0) - used);
+    }
+  }
+  const manual = C.stock || {};
   if (Object.prototype.hasOwnProperty.call(manual, k)) return Math.max(0, Number(manual[k]) || 0);
   const cap = Number(model.capacity || 0);
   return Math.max(0, cap - bookedOn(modelId, key));

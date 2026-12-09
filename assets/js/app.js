@@ -221,6 +221,21 @@
      ========================================================= */
   applyContent();
 
+  /* 雲端庫存：抓 180 天的預約狀態，失敗就用本機資料 */
+  const API = "/api/orders";
+  function refreshRemoteStock() {
+    const from = dateKey(TODAY);
+    const to = dateKey(addDays(TODAY, 180));
+    return fetch(API + "?action=stock&start=" + from + "&end=" + to, { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (!d || !d.ok) return false;
+        window.NO9_REMOTE = { reserved: d.reserved || {}, manual: d.manual || {} };
+        return true;
+      })
+      .catch(() => false);
+  }
+
   const wizard = $("#booking");
   if (!wizard) return;
 
@@ -251,6 +266,11 @@
     return Math.round((state.end - state.start) / 86400000) + 1;
   }
   function model() { return MODELS.find((m) => m.id === state.model) || null; }
+  function capacityMap() {
+    const out = {};
+    MODELS.forEach((x) => { out[x.id] = Number(x.capacity || 0); });
+    return out;
+  }
   function lensOf(m) {
     if (!m || !m.lens) return null;
     let price = Number(m.lens.price || 0);
@@ -566,21 +586,11 @@
 
   $("#applyCoupon").addEventListener("click", () => {
     const code = $("#couponInput").value.trim().toUpperCase();
-    const c = calc();
     if (!code) { toast("請輸入優惠碼"); return; }
-    let off = 0; let msg = "";
-    if (code === "FIRST100") {
-      if (state.member) msg = "這個優惠只限首次租借";
-      else off = 100;
-    } else if (code === "STAY3") {
-      if (c.days < 3) msg = "STAY3 需租滿 3 天";
-      else off = 200;
-    } else if (code === "FREESHIP") {
-      if (!state.member) msg = "FREESHIP 限有租借紀錄的舊客";
-      else if (state.pickup !== "post") msg = "請先選擇郵寄到府";
-      else off = 100;
-    } else { msg = "找不到這個優惠碼"; }
-    if (msg) { toast(msg); return; }
+    const found = (COUPONS || []).find((x) => String(x.code).toUpperCase() === code);
+    if (!found) { toast("找不到這個優惠碼"); return; }
+    const off = Number(String(found.off).replace(/[^0-9]/g, "")) || 0;
+    if (!off) { toast("這張優惠券沒有折抵金額"); return; }
     state.coupon = code; state.couponOff = off;
     $("#couponMsg").textContent = "已套用 " + code + "，折抵 " + NT(off);
     $("#couponMsg").style.color = "#3F6049";
@@ -608,13 +618,13 @@
   }
 
   /* ---------------- submit ---------------- */
-  $("#submitOrder").addEventListener("click", () => {
+  $("#submitOrder").addEventListener("click", async () => {
     const m = model(); const c = calc();
     if (!m || !state.start) return;
     const now = new Date();
     const ymd = String(now.getFullYear()).slice(2) + String(now.getMonth() + 1).padStart(2, "0") + String(now.getDate()).padStart(2, "0");
     const rnd = Math.random().toString(36).slice(2, 6).toUpperCase();
-    const order = {
+    let order = {
       code: "NR" + ymd + "-" + rnd,
       created: now.toISOString(),
       phone: state.phone,
@@ -639,6 +649,28 @@
       balance: c.balance,
       status: "待付訂金"
     };
+    /* 送到雲端，讓後台與其他裝置都看得到 */
+    const submitBtn = $("#submitOrder");
+    submitBtn.disabled = true;
+    try {
+      const res = await fetch("/api/orders?action=create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ order: order, capacity: capacityMap() })
+      });
+      const data = await res.json();
+      if (data && data.ok && data.order) {
+        order = data.order;
+      } else if (res.status === 409) {
+        toast(data.message || "這個檔期已被預約，請換日期");
+        submitBtn.disabled = false;
+        return;
+      } else {
+        order.offline = true;
+      }
+    } catch (e) {
+      order.offline = true;
+    }
     DB.save(order);
     DB.addMember(state.phone);
     if (CFG.orderWebhook) {
@@ -674,7 +706,9 @@
           '<li><span class="n">02</span><span>把匯款截圖與訂單碼傳到官方 LINE，小編會回覆「已保留」。</span></li>' +
           '<li><span class="n">03</span><span>小編確認後會與你約定取機時間（取件方式：' + pickupLabel(order.pickup) + '）；取機當日結清尾款 <b>' + NT(order.balance) + '</b>。</span></li>' +
         '</ol>' +
-        '<p class="small muted" style="margin-top:18px">訂單資料保存在你這台裝置的瀏覽器，換裝置或清除瀏覽器資料後可能查不到，請透過 LINE 聯繫小編</p>' +
+        (order.offline
+          ? '<p class="small" style="margin-top:16px;color:#A8576B">目前沒連上雲端，這筆先存在這台裝置。請把訂單碼與匯款截圖傳到官方 LINE，小編會幫你登記</p>'
+          : '<p class="small muted" style="margin-top:16px">訂單已同步，後台與其他裝置都看得到這筆預約</p>') +
       '</div>';
     panel.querySelector(".panel-foot").style.display = "none";
     panel.querySelectorAll(".bank-copy").forEach((b) => {
@@ -691,6 +725,11 @@
   /* ---------------- init ---------------- */
   renderCal();
   renderTicket();
+  refreshRemoteStock().then((ok) => {
+    if (!ok) return;
+    renderCal();
+    if (state.start) { renderModels(); renderAddons(); }
+  });
   updateNext1();
   updateNext2();
   go(1, false);
