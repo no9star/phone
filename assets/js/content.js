@@ -117,7 +117,7 @@ window.SITE_CONTENT = {
       "code": "FOLLOW100",
       "title": "追蹤 IG 或加 LINE 好友折 100",
       "off": "NT$100",
-      "desc": "追蹤玖號追星日常的 IG，或加入 LINE 好友，租金現折 100 元",
+      "desc": "追蹤玖號追星日常的 IG、加入 LINE 好友，租金現折 100 元",
       "rule": "每人限用一次 · 每筆訂單折抵一次 · 需出示追蹤畫面或好友身分"
     }
   ],
